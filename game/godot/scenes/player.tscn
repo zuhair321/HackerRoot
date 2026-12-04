@@ -1,0 +1,16 @@
+[gd_scene load_steps=2 format=3 uid="uid://player-cyborg"]
+
+[ext_resource path="res://scripts/cyber_character.gd" type="Script" id="1_char_script"]
+[sub_resource type="CapsuleShape3D" id="1_capsule_shape"]
+radius = 0.4
+height = 2.0
+
+[node name="Player" type="CharacterBody3D" script=ExtResource("1_char_script")]
+speed = 5.0
+jump_velocity = 4.5
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("1_capsule_shape")
+
+[node name="CameraPivot" type="Node3D" parent="."]
+position = Vector3(0, 1.5, 0)

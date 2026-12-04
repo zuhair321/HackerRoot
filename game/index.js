@@ -1,24 +1,31 @@
-// HACKER ROOT — Campaign Prototype Entry Point (Days 1–5)
-// Single-player only. No multiplayer.
+// HACKER ROOT — Campaign Prototype Entry Point
+// Single-player cybersecurity learning RPG with CLI + Godot 3D
 
 const path = require('path');
-const fs = require('fs');
-
-// Simulation modules
 const VirtualComputer = require('./simulation/filesystem/VirtualComputer');
 const CommandEngine = require('./simulation/commands/CommandEngine');
 const NetworkEngine = require('./simulation/network/NetworkEngine');
 const PacketEngine = require('./simulation/packets/PacketEngine');
-
-// Campaign mission loader
 const MissionLoader = require('./campaign/missions/MissionLoader');
 
 // UI stub (renders to terminal for CLI prototype)
-const UI = require('./ui/TerminalUI');
+class UI {
+  constructor() {
+    this.buffer = [];
+  }
+
+  render(text) {
+    process.stdout.write(text);
+  }
+
+  clear() {
+    process.stdout.write('\x1b[2J\x1b[H');
+  }
+}
 
 class Game {
-  constructor(options = {}) {
-    this.version = '1.0.0-prototype';
+  constructor(config = {}) {
+    this.version = '2.0.0-prototype';
     this.day = 1;
     this.player = null;
     this.virtualComputer = null;
@@ -26,16 +33,15 @@ class Game {
     this.networkEngine = null;
     this.packetEngine = null;
     this.missionLoader = null;
-    this.ui = options.ui || null;
+    this.ui = config.ui || new UI();
     this.running = false;
   }
 
   async init() {
-    if (!this.ui) this.ui = new UI();
-    this.ui.render('╔════════════════════════════════════════════════════════════╗');
-    this.ui.render('║  HACKER ROOT — Campaign Prototype                          ║');
-    this.ui.render('║  Days 1–5 | Single-Player | No Multiplayer                 ║');
-    this.ui.render('╚════════════════════════════════════════════════════════════╝\n');
+    this.ui.render('╔═════════════════════════════════════════════════════════════╗\n');
+    this.ui.render('║  HACKER ROOT — Campaign Prototype                          ║\n');
+    this.ui.render('║  Days 1–10 | Single-Player | CLI + Godot 3D World           ║\n');
+    this.ui.render('╚═════════════════════════════════════════════════════════════╝\n\n');
 
     // Initialize simulation layers
     this.virtualComputer = new VirtualComputer();
@@ -93,7 +99,7 @@ class Game {
       const result = await this.commandEngine.execute(trimmed);
       if (result.output) this.ui.render(result.output + '\n');
       // Check mission task completion
-      await this.missionLoader.checkTask(this.day, trimmed, result);
+      this.missionLoader.checkTask(this.day, trimmed, result);
       if (result.prompt !== false) this.ui.render('> ');
     } catch (err) {
       this.ui.render(`Error: ${err.message}\n> `);
@@ -102,10 +108,10 @@ class Game {
 
   showHelp() {
     this.ui.render('Available commands:\n');
-    this.ui.render('  help        — Show this help');
-    this.ui.render('  day         — Show current campaign day');
-    this.ui.render('  status      — Show player/system status');
-    this.ui.render('  exit        — Quit campaign');
+    this.ui.render('  help        — Show this help\n');
+    this.ui.render('  day         — Show current campaign day\n');
+    this.ui.render('  status      — Show player/system status\n');
+    this.ui.render('  exit        — Quit campaign\n');
     this.ui.render('\nLinux CLI: whoami, pwd, ls, cd, mkdir, touch, cat, chmod, chown\n');
     this.ui.render('Network: ip, ping, ss, traceroute\n');
     this.ui.render('Packets: capture, packets, inspect\n');

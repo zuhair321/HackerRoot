@@ -153,6 +153,41 @@ class VirtualComputer {
     return parent === absPath ? this.fs['/'] : this._getNode(parent);
   }
 
+  // ---- State queries for CommandEngine ----
+  pathExists(absPath) {
+    return this._getNode(absPath) !== null;
+  }
+
+  pathIsDir(absPath) {
+    const node = this._getNode(absPath);
+    return node && node.type === 'dir';
+  }
+
+  pathIsFile(absPath) {
+    const node = this._getNode(absPath);
+    return node && node.type === 'file';
+  }
+
+  pathMode(absPath) {
+    const node = this._getNode(absPath);
+    return node ? (node.mode & 0o777) : null;
+  }
+
+  pathOwner(absPath) {
+    const node = this._getNode(absPath);
+    return node ? node.owner : null;
+  }
+
+  pathGroup(absPath) {
+    const node = this._getNode(absPath);
+    return node ? node.group : null;
+  }
+
+  pathContent(absPath) {
+    const node = this._getNode(absPath);
+    return node && node.type === 'file' ? node.content : null;
+  }
+
   _hasPermission(node, action) {
     const mode = node.mode;
     const isOwner = node.owner === this.currentUser;
@@ -360,6 +395,25 @@ class VirtualComputer {
     if (typeof state.hostname === 'string') this.hostname = state.hostname;
     if (typeof state.cwd === 'string') this.cwd = state.cwd;
     if (state.fs) this.fs = JSON.parse(JSON.stringify(state.fs));
+  }
+
+  // ---- Serialization for save/load ----
+  exportState() {
+    return {
+      users: JSON.parse(JSON.stringify(this.users)),
+      currentUser: this.currentUser,
+      hostname: this.hostname,
+      cwd: this.cwd,
+      fs: JSON.parse(JSON.stringify(this.fs))
+    };
+  }
+
+  restoreState(state) {
+    this.users = state.users;
+    this.currentUser = state.currentUser;
+    this.hostname = state.hostname;
+    this.cwd = state.cwd;
+    this.fs = state.fs;
   }
 }
 

@@ -1,0 +1,37 @@
+[gd_scene load_steps=4 format=3 uid="uid://hub-root"]
+
+[ext_resource path="res://scripts/hub.gd" type="Script" id="1_hub_script"]
+[ext_resource path="res://scripts/follow_camera.gd" type="Script" id="2_camera_script"]
+[ext_resource path="res://scripts/neon_theme.gd" type="Script" id="3_theme_script"]
+[ext_resource path="res://scenes/player.tscn" type="PackedScene" id="4_player_scene"]
+[ext_resource path="res://scenes/world.tscn" type="PackedScene" id="5_world_scene"]
+[ext_resource path="res://assets/models/characters/cyborg/cyborg-rigged.glb" type="PackedScene" id="6_cyborg_scene"]
+
+[node name="Hub" type="Node3D" script=ExtResource("1_hub_script")]
+player_scene = ExtResource("4_player_scene")
+world_scene = ExtResource("5_world_scene")
+cyborg_model = ExtResource("6_cyborg_scene")
+
+[node name="FollowCamera" type="Node3D" parent="." script=ExtResource("2_camera_script")]
+distance = 6.0
+height = 2.5
+
+[node name="TerminalCanvas" type="CanvasLayer" parent="."]
+[node name="TerminalPanel" type="Control" parent="TerminalCanvas"]
+anchors_preset = 15
+offset_left = 20
+offset_top = 20
+offset_right = 20
+offset_bottom = 20
+size_flags_stretch_ratio = 1.0
+[node name="TerminalScrollContainer" type="ScrollContainer" parent="TerminalPanel"]
+anchors_preset = 15
+size_flags_stretch_ratio = 1.0
+[node name="TerminalLabel" type="Label" parent="TerminalScrollContainer" script=ExtResource("3_theme_script")]
+anchors_preset = 15
+autowrap = true
+horizontal_alignment = 0
+vertical_alignment = 0
+
+[node name="PlayerInstance" placeholder=true instance=ExtResource("4_player_scene") parent="."]
+[node name="WorldInstance" placeholder=true instance=ExtResource("5_world_scene") parent="."]
