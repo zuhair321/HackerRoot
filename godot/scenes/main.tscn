@@ -1,23 +1,50 @@
-[gd_scene load_steps=5 format=3 uid="uid://coxrim0wcg7r7"]
+[gd_scene load_steps=5 format=3 uid="cyber_root_main_scene"]
 
-[ext_resource type="Script" path="res://scripts/hub.gd" id="1_hub"]
-[ext_resource type="Script" path="res://scripts/world/follow_camera.gd" id="2_camera"]
-[ext_resource type="Script" path="res://scripts/world/cyberpunk_world.gd" id="3_world"]
-[ext_resource type="Script" path="res://scripts/ui/neon_theme.gd" id="4_ui"]
+[ext_resource type="Script" path="res://scripts/player.gd" id="1_player_script"]
+[ext_resource type="Script" path="res://scripts/world/cyberpunk_world.gd" id="2_world_script"]
 
 [node name="HackerRoot" type="Node3D"]
 script = ExtResource("1_hub")
 
-[node name="Camera3D" type="Camera3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 8)
-current = true
-fov = 42.0
-script = ExtResource("2_camera")
+[node name="Player" type="CharacterBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 1)
+script = ExtResource("2_player_script")
 
-[node name="CanvasLayer" type="CanvasLayer" parent="."]
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.353553, -0.707107, -0.583149, -0.331414, 0.642788, -0.694658, -0.663414, -0.583149, 0.793353, 1, -13.4164, -7.07107, 10)
+cast_shadow = 1
+shadow.shadow_quality = 2
+shadow.directional_shadow_max_distance = 6000
 
-[node name="CyberpunkWorld" type="Node3D" parent="."]
-script = ExtResource("3_world")
+[node name="Floor" type="Node3D" parent="."]
 
-[node name="NeonTheme" type="Node" parent="."]
-script = ExtResource("4_ui")
+[node name="GridPlane" type="GridMap" parent="Floor"]
+tile_map = ExtResource("cyberpunk_world.gd":/world_tile_map)
+cell_size = 16.0
+
+[node name="PlayerLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.707107, -0.707107, 0, 0.258819, -0.653282, 0.707107, 0.707107, -0.707107, -0.087156, 2, 2, 2)
+shadow.shadow_quality = 2
+shadow.directional_shadow_max_distance = 5000
+
+[node name="AmbientLight" type="WorldEnvironment" parent="."]
+environment = NewEnvironmentResource.new()
+environment.background_mode = 1
+environment.background_color = Color(0.02, 0.03, 0.05)
+environment.ambient_light_color = Color(0.1, 0.2, 0.3)
+environment.ambient_light_energy = 0.4
+environment.fog_enabled = true
+environment.fog_color = Color(0.01, 0.02, 0.04)
+environment.fog_mode = 1
+environment.fog_depth = 500.0
+environment.fog_start = 10.0
+
+[node name="GroundPlane" type="StaticBody3D" parent="."]
+static_body = true
+[name="FloorMesh" type="MeshInstance3D" parent="."]
+mesh = CapsuleMesh.new()
+mesh.size = Vector3(200, 1, 200)
+material_override = ShaderMaterial.new()
+shader = SpatialMaterial.new()
+shader.albedo_color = Color(0.05, 0.08, 0.1)
+shader.shading_mode = 1

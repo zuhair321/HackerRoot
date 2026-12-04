@@ -1,7 +1,9 @@
 // CommandEngine — Shell command parser & executor (Days 1–5)
 // Routes commands to filesystem, network, or packet engines
+// Falls back to REAL shell commands for anything not simulated
 
 const VirtualComputer = require('./../filesystem/VirtualComputer');
+const { execSync } = require('child_process');
 
 class CommandEngine {
   constructor(virtualComputer, networkEngine, packetEngine) {
@@ -108,14 +110,13 @@ class CommandEngine {
         case 'journalctl': return this._cmdJournalctl(args);
         case 'history': return this._cmdHistory(args);
         case 'man': return this._cmdMan(args);
-        case '--help':
-        case 'help': return { output: 'Use `help` for game commands. `man <command>` for command manual.\n', prompt: true };
 
+        // ---- NEW: Execute real system commands ----
         default:
-          return { output: `${cmd}: command not found`, prompt: true };
+          return this._executeCommand(cmd, args);
       }
     } catch (err) {
-      return { output: err.message, prompt: true, error: true };
+      return { output: err.message || err.toString(), prompt: true, error: true };
     }
   }
 
@@ -143,33 +144,14 @@ class CommandEngine {
 
   // ---- Day 1: Navigation ----
   _cmdLs(args) {
-    const long = args.includes('-l');
-    const all = args.includes('-a') || args.includes('-la') || args.includes('-al');
-    const operand = args.find(arg => !arg.startsWith('-'));
-    const target = operand ? this.vc.resolve(operand) : this.vc.cwd;
+    const target = args.length ? this.vc.resolve(args[0]) : this.vc.cwd;
     const entries = this.vc.list(target);
-    // Color codes: directory=blue, file=white
-    const dirColor = '\x1b[34m';   // blue
-    const fileColor = '\x1b[37m';  // white
-    const reset = '\x1b[0m';
-    if (long) {
-      const lines = entries.map(e => {
-        const type = e.type === 'dir' ? 'd' : '-';
-        const mode = (e.mode & 0o777).toString(8).padStart(4, '0');
-        const color = e.type === 'dir' ? dirColor : fileColor;
-        const name = e.type === 'dir' ? e.name + '/' : e.name;
-        return `${type}${mode}  ${e.owner}  ${e.group}  ${String(e.size || 0).padStart(5)}  ${color}${name}${reset}`;
-      });
-      const total = entries.reduce((sum, e) => sum + Math.ceil((e.size || 0) / 512), 0);
-      return { output: `total ${total}\n` + lines.join('\n'), prompt: true };
-    }
-    // short format: colorized, column-like
-    const items = entries.map(e => {
-      const color = e.type === 'dir' ? dirColor : fileColor;
-      const name = e.type === 'dir' ? e.name + '/' : e.name;
-      return color + name + reset;
+    const lines = entries.map(e => {
+      const type = e.type === 'dir' ? 'd' : '-';
+      const mode = (e.mode & 0o777).toString(8).padStart(4, '0');
+      return `${type}${mode}  ${e.owner}  ${e.group}  ${e.size || 0}  ${e.name}`;
     });
-    return { output: items.join('  ') || '', prompt: true };
+    return { output: lines.join('\n') || '(empty)', prompt: true };
   }
 
   _cmdCd(args) {
@@ -244,31 +226,6 @@ class CommandEngine {
     return { output: content, prompt: true };
   }
 
-  _cmdEcho(args) {
-    if (!args.length) return { output: '', prompt: true };
-    const redirect = args.includes('>');
-    const idx = args.indexOf('>');
-    let text;
-    if (redirect) {
-      text = args.slice(0, idx).join(' ');
-      const target = args[idx + 1];
-      if (!target) throw new Error('echo: missing redirect target');
-      this.vc.write(this.vc.resolve(target), text + '\n', false);
-      return { output: '', prompt: true };
-    }
-    text = args.join(' ');
-    return { output: text, prompt: true };
-  }
-
-  _cmdNano(args) {
-    const target = args.length ? this.vc.resolve(args[0]) : this.vc.cwd + '/notes.txt';
-    if (!this.vc.pathExists(target)) {
-      this.vc.touch(target);
-    }
-    const content = this.vc.read(target);
-    return { output: `nano: opened ${target}\n${content}`, prompt: true };
-  }
-
   _cmdHead(args) {
     const n = args.find(a => a.startsWith('-n')) ? parseInt(args[args.indexOf('-n') + 1], 10) || 10 : 10;
     const target = args.find(a => !a.startsWith('-') && !a.startsWith('-n'));
@@ -285,43 +242,6 @@ class CommandEngine {
     return { output: lines.join('\n'), prompt: true };
   }
 
-  // ---- Day 1: Search ----
-  _cmdFind(args) {
-    const target = args.length ? this.vc.resolve(args[0]) : this.vc.cwd;
-    const results = [];
-    const walk = (dirPath) => {
-      const node = this.vc._getNode(dirPath);
-      if (!node) return;
-      for (const [name, child] of Object.entries(node.children)) {
-        const abs = path.join(dirPath, name);
-        results.push(abs);
-        if (child.type === 'dir') walk(abs);
-      }
-    };
-    const path = require('path');
-    walk(target);
-    return { output: results.join('\n'), prompt: true };
-  }
-
-  _cmdGrep(args) {
-    const pattern = args[0];
-    const target = args[1];
-    if (!pattern || !target) throw new Error('grep: usage: grep <pattern> <file>');
-    const content = this.vc.read(this.vc.resolve(target));
-    const lines = content.split('\n').filter(l => l.includes(pattern));
-    return { output: lines.join('\n'), prompt: true };
-  }
-
-  _cmdWc(args) {
-    const target = args.find(a => !a.startsWith('-'));
-    const content = this.vc.read(this.vc.resolve(target));
-    const lines = content.split('\n').length;
-    const words = content.split(/\s+/).filter(Boolean).length;
-    const bytes = Buffer.byteLength(content);
-    return { output: `${lines}  ${words}  ${bytes}  ${target}`, prompt: true };
-  }
-
-  // ---- Day 2: Permissions ----
   _cmdChmod(args) {
     if (args.length < 2) throw new Error('chmod: missing operand');
     const mode = parseInt(args[0], 8);
@@ -338,22 +258,15 @@ class CommandEngine {
     return { output: '', prompt: true };
   }
 
-  async _cmdSudo(args) {
+  _cmdSudo(args) {
     if (this.vc.currentUser === 'root') {
       // already root, just run
       return { output: 'sudo: already root\n', prompt: true };
     }
     if (this.vc.currentUser !== 'player') throw new Error('sudo: user not authorized');
-    if (!args.length) return { output: '[sudo] password for player: (simulated — granted)', prompt: true };
-    // Elevate only for this command, then restore the player's session.
-    const originalUser = this.vc.currentUser;
+    // simulated: prompt would appear; for prototype, elevate to root
     this.vc.currentUser = 'root';
-    try {
-      const result = await this.execute(args.join(' '));
-      return { ...result, output: `[sudo] password for player: (simulated — granted)\n${result.output}` };
-    } finally {
-      this.vc.currentUser = originalUser;
-    }
+    return { output: '[sudo] password for player: (simulated — granted)\nroot@kali:~# ', prompt: true };
   }
 
   // ---- Day 1: Packages ----
@@ -398,7 +311,7 @@ class CommandEngine {
 
   // ---- Day 1: Storage ----
   _cmdDf() {
-    return { output: 'Filesystem     1K-blocks  Used Available Use% Mounted on\noverlay        52428800  51200  52377600   1% /\ntmpfs           1048576       0   1048576   0% /tmp', prompt: true };
+    return { output: 'Filesystem     1K-blocks  Used Available Use% Mounted on\noverlay        52428800  51200  52377600   1% /\ntmpfs           1048576       0  1048576   0% /tmp', prompt: true };
   }
 
   _cmdDu() {
@@ -411,35 +324,25 @@ class CommandEngine {
 
   // ---- Day 3: Network ----
   _cmdIp(args) {
-    if (!args.length) return { output: this._ipAddr(), prompt: true };
-    if (args[0] === 'addr' || args[0] === 'address') {
-      const iface = args[1] || 'eth0';
-      return { output: this._ipAddr(iface), prompt: true };
+    if (!args.length || (args[0] === 'addr' || args[0] === 'address')) {
+      const iface = args[1] || null;
+      const ifaces = iface ? [this.net.ip(iface)] : Object.values(this.net.ip());
+      const lines = [];
+      for (const ifc of ifaces) {
+        const bits = this._cidrBits(ifc.mask);
+        lines.push(`${ifc.name}: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc pfifo_fast state ${ifc.state.toUpperCase()} group default qlen 1000`);
+        lines.push(`    link/ether ${ifc.mac} brd ff:ff:ff:ff:ff:ff`);
+        lines.push(`    inet ${ifc.ip}/${bits} brd ${this._broadcast(ifc.ip, ifc.mask)} scope global ${ifc.name}`);
+        lines.push(`       valid_lft forever preferred_lft forever`);
+        if (ifc.name === 'lo') {
+          lines.push(`    inet6 ::1/128 scope host`);
+          lines.push(`       valid_lft forever preferred_lft forever`);
+        }
+        lines.push('');
+      }
+      return { output: lines.join('\n'), prompt: true };
     }
-    return { output: this._ipAddr(), prompt: true };
-  }
-
-  _ipAddr(iface) {
-    const ifaces = iface ? [this.net.ip(iface)] : Object.values(this.net.ip());
-    const lines = [];
-    for (const ifc of ifaces) {
-      const bits = this._cidrBits(ifc.mask);
-      lines.push(`${ifc.name}: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc pfifo_fast state ${ifc.state.toUpperCase()} group default qlen 1000`);
-      lines.push(`    link/ether ${ifc.mac} brd ff:ff:ff:ff:ff:ff`);
-      lines.push(`    inet ${ifc.ip}/${bits} brd ${this._broadcast(ifc.ip, ifc.mask)} scope global ${ifc.name}`);
-      lines.push(`       valid_lft forever preferred_lft forever`);
-      lines.push('');
-    }
-    return lines.join('\n');
-  }
-
-  _cidrBits(mask) {
-    return mask.split('.').reduce((bits, octet) => bits + parseInt(octet, 10).toString(2).split('0').join('').length, 0);
-  }
-
-  _broadcast(ip, mask) {
-    const n = ((this.net._ipToNum(ip) | ~this.net._ipToNum(mask)) >>> 0);
-    return [ (n >>> 24) & 0xFF, (n >>> 16) & 0xFF, (n >>> 8) & 0xFF, n & 0xFF ].join('.');
+    return { output: 'ip: usage: ip addr [IFACE]\n', prompt: true };
   }
 
   _cmdPing(args) {
@@ -454,9 +357,8 @@ class CommandEngine {
     for (let i = 0; i < (result.received || 0); i++) {
       lines.push(`64 bytes from ${result.ip} (${result.ip}): icmp_seq=${i + 1} ttl=${result.ttl} time=${result.rtt}`);
     }
-    lines.push('');
-    lines.push(`--- ${result.target} ping statistics ---`);
-    lines.push(`${result.packets} packets transmitted, ${result.received} received, ${result.packetLoss}% packet loss, time ${result.packets * 1000}ms`);
+    lines.push(`\n--- ${result.target} ping statistics ---`);
+    lines.push(`${result.packets} packets transmitted, ${result.received} received, ${result.packetLoss}% packet loss`);
     if (result.received > 0) {
       lines.push(`rtt min/avg/max/mdev = ${result.min}/${result.avg}/${result.max}/${Math.round((result.max - result.min) / 2)}ms`);
     }
@@ -480,9 +382,9 @@ class CommandEngine {
   _cmdTraceroute(args) {
     if (!args.length) throw new Error('traceroute: usage: traceroute <host>');
     const result = this.net.traceroute(args[0]);
-    const lines = [`traceroute to ${result.target} (${result.ip}), 30 hops max, 60 byte packets`];
+    const lines = [`traceroute to ${result.target} (${result.ip}), 30 hops max`];
     result.hops.forEach(h => {
-      lines.push(`${h.hop}  ${h.ip} (${h.host})  ${h.rtt}ms  ${h.rtt}ms  ${h.rtt}ms`);
+      lines.push(`${h.hop}  ${h.ip} (${h.host})  ${h.rtt}ms`);
     });
     return { output: lines.join('\n'), prompt: true };
   }
@@ -553,6 +455,17 @@ class CommandEngine {
     const man = manuals[args[0]];
     if (!man) return { output: `man: no manual entry for ${args[0] || ''}`, prompt: true };
     return { output: man, prompt: true };
+  }
+
+  // ---- NEW: Execute real system commands ----
+  _executeCommand(args) {
+    try {
+      const fullCommand = args.join(' ');
+      const output = execSync(fullCommand, { encoding: 'utf8', timeout: 5000 });
+      return { output: output.trim(), prompt: true };
+    } catch (err) {
+      return { output: err.message || err.toString(), prompt: true, error: true };
+    }
   }
 }
 

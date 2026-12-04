@@ -1,6 +1,7 @@
 extends Node3D
 
 const SAVE_PATH := "user://hacker_root_save.json"
+
 const MISSION_TASKS := [
 	{"id": "whoami", "command": "whoami", "title": "Confirm your user identity", "learn": "whoami prints the account active in this simulated Linux session."},
 	{"id": "pwd", "command": "pwd", "title": "Find your current directory", "learn": "pwd means print working directory. Paths tell programs where to find files."},
@@ -16,14 +17,10 @@ const OUTFITS := ["Street Runner", "Network Tech", "Ghost Operative"]
 const HEAD_STYLES := ["Holo Visor", "Street Hair", "Signal Hood"]
 const DAY_PALETTES := [Color("#f2c98d"), Color("#c58be8"), Color("#76d5ed"), Color("#ffab73"), Color("#ed7798"), Color("#ff6828"), Color("#4b9cff"), Color("#bd79ff"), Color("#40d9c0"), Color("#dfebf6"), Color("#ff5d7d")]
 
-const CyberCharacter := preload("res://models/cyber_kit/Character/Character.gltf")
+const CyberCharacter := preload("res://scripts/world/cyber_character.gd")
 
-const KIT_PLATFORMS := "res://models/cyber_kit/Platforms/"
+const KIT_PLATFORMS := "res://assets/models/cyber_kit/Platforms/"
 const KIT_PICKUPS := "res://assets/models/cyber_kit/Pickups and Objects/"
-
-const CYBER_DRONE := preload("res://models/freegameui/cyber_drone/cyber-drone-kit.glb")
-const HOLO_PROJECTOR := preload("res://models/freegameui/hologram_projector/cyber-hologram-projector-kit.glb")
-const CYBER_CITY := preload("res://models/cyberpunk_city/Cyberpunk_City_Free.gltf")
 
 const AUDIO_RAIN := "res://assets/audio/rain_loop.wav"
 const AUDIO_TYPING := "res://assets/audio/terminal_type.wav"
@@ -72,6 +69,7 @@ func set_audio_volume(name: String, volume: float) -> void:
 	if is_instance_valid(player):
 		player.volume_db = volume
 
+# ---- Day 1 - 5 Tasks ----
 const DAY2_TASKS := [
 	{"id":"d2_touch","command":"touch lab1/secret.txt","title":"Create secret.txt","learn":"New files inherit the current user's ownership."},
 	{"id":"d2_chmod","command":"chmod 600 lab1/secret.txt","title":"Restrict access to the owner","learn":"Mode 600 gives the owner read/write and removes access for group and others."},
@@ -96,36 +94,6 @@ const DAY5_TASKS := [
 	{"id":"d5_packets","command":"packets","title":"List captured packets","learn":"A packet list summarizes addresses, protocols, and sizes."},
 	{"id":"d5_inspect","command":"inspect 1","title":"Inspect the first packet","learn":"Packet details are derived from a captured event."},
 	{"id":"d5_stop","command":"capture stop","title":"Stop the capture","learn":"Stopped captures remain available for review."}
-]
-const DAY6_TASKS := [
-	{"id":"d6_nmap","command":"nmap -sV scanme.hackeroot.local","title":"Service version scan","learn":"Nmap -sV probes open ports to identify service versions."},
-	{"id":"d6_nmap_ping","command":"nmap -sn 192.168.1.0/24","title":"Ping-scan subnet","learn":"nmap -sn discovers live hosts without port scanning."},
-	{"id":"d6_nmap_ports","command":"nmap -p 1-1000 target.local","title":"Port scan target.local","learn":"Scan the first 1000 TCP ports on a target host."},
-	{"id":"d6_nmap_os","command":"nmap -O scanme.hackeroot.local","title":"OS fingerprinting","learn":"nmap -O attempts to guess the target operating system."}
-]
-const DAY7_TASKS := [
-	{"id":"d7_recon_list","command":"nmap -sV -p- scanme.hackeroot.local","title":"Full port version scan","learn":"Scan all 65535 ports with service version detection."},
-	{"id":"d7_recon_dns","command":"nslookup scanme.hackeroot.local","title":"DNS resolution","learn":"nslookup queries DNS records for a hostname."},
-	{"id":"d7_recon_whois","command":"whois scanme.hackeroot.local","title":"WHOIS lookup","learn":"WHOIS returns registration data for a domain."},
-	{"id":"d7_recon_report","command":"cat lab1/recon_notes.txt","title":"Read recon notes","learn":"cat displays file contents to the terminal."}
-]
-const DAY8_TASKS := [
-	{"id":"d8_web_http","command":"curl -I http://scanme.hackeroot.local","title":"Fetch HTTP headers","learn":"curl -I retrieves only the HTTP response headers."},
-	{"id":"d8_web_https","command":"curl -kI https://scanme.hackeroot.local","title":"Fetch HTTPS headers","learn":"curl -k ignores certificate errors for HTTPS."},
-	{"id":"d8_web_status","command":"curl -s -o /dev/null -w \"%{http_code}\" http://target.local","title":"Check HTTP status code","learn":"curl -w prints custom output on request completion."},
-	{"id":"d8_web_header","command":"curl -sI http://scanme.hackeroot.local | grep -i server","title":"Extract Server header","learn":"grep filters command output for matching lines."}
-]
-const DAY9_TASKS := [
-	{"id":"d9_web_elements","command":"cat lab1/web_elements.html","title":"Read DOM snapshot","learn":"cat displays the contents of an HTML snapshot file."},
-	{"id":"d9_web_network","command":"cat lab1/web_network.log","title":"Read network log","learn":"Network logs record request timing and response codes."},
-	{"id":"d9_web_cookies","command":"cat lab1/web_cookies.txt","title":"Read cookie values","learn":"Cookies are small data stores sent by servers."},
-	{"id":"d9_web_storage","command":"cat lab1/web_storage.json","title":"Read browser storage","learn":"JSON is a common format for browser storage data."}
-]
-const DAY10_TASKS := [
-	{"id":"d10_web_dir","command":"gobuster dir -u http://scanme.hackeroot.local -w /usr/share/wordlists/dirb/common.txt","title":"Directory discovery","learn":"gobuster enumerates hidden directories and files."},
-	{"id":"d10_web_robots","command":"curl -s http://scanme.hackeroot.local/robots.txt","title":"Fetch robots.txt","learn":"robots.txt tells crawlers which paths to avoid."},
-	{"id":"d10_web_sitemap","command":"curl -s http://scanme.hackeroot.local/sitemap.xml","title":"Fetch sitemap.xml","learn":"sitemap.xml lists a site's public pages."},
-	{"id":"d10_web_hidden","command":"curl -sI http://scanme.hackeroot.local/.hidden","title":"Probe hidden directory","learn":"Hidden directories often expose admin or dev pages."}
 ]
 
 var player: CyberCharacter
@@ -180,360 +148,98 @@ func _ready() -> void:
 	_init_audio()
 
 func _build_world() -> void:
-	var environment := Environment.new()
-	environment.background_mode = Environment.BG_SKY
-	var sky := Sky.new()
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color("#020308")
-	sky_mat.sky_horizon_color = Color("#0e142a")
-	sky_mat.sky_curve = 0.15
-	sky_mat.ground_bottom_color = Color("#010206")
-	sky_mat.ground_horizon_color = Color("#0a0e22")
-	sky_mat.sun_angle_max = 1.0
-	sky_mat.use_debanding = true
-	sky.sky_material = sky_mat
-	environment.sky = sky
-	environment.background_energy_multiplier = 0.40
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_sky_contribution = 0.25
-	environment.ambient_light_color = Color("#0a1026")
-	environment.ambient_light_energy = 0.12
-	environment.tonemap_mode = Environment.TONE_MAPPER_ACES
-	environment.tonemap_exposure = 0.88
-	environment.tonemap_white = 2.20
-	environment.fog_enabled = true
-	environment.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-	environment.fog_light_color = Color("#0c1026")
-	environment.fog_light_energy = 0.70
-	environment.fog_density = 0.0065
-	environment.fog_sky_affect = 0.25
-	environment.fog_height = 5.0
-	environment.fog_height_density = 0.45
-	environment.glow_enabled = true
-	environment.glow_intensity = 0.55
-	environment.glow_bloom = 0.14
-	environment.glow_hdr_threshold = 0.75
-	environment.glow_hdr_scale = 1.35
-	environment.ssao_enabled = true
-	environment.ssao_radius = 1.4
-	environment.ssao_intensity = 1.1
-	environment.ssao_power = 1.1
-	environment.ssil_enabled = true
-	environment.ssil_radius = 3.0
-	environment.ssil_intensity = 0.55
-	environment.ssr_enabled = true
-	environment.ssr_max_steps = 12
-	environment.volumetric_fog_enabled = true
+	_build_ground_and_paths()
+	_build_landmark_home(Vector3(-15,0,-12),Color("#46d9d2"),"HAB-09  /  SAFEHOUSE")
+	_build_landmark_home(Vector3(-22,0,0),Color("#e986bd"),"HAB-12  /  RESIDENTIAL")
+	_build_landmark_server(Vector3(8.2,0,-12),Color("#66edc3"))
+	_build_landmark_station(Vector3(0,0,-23),Color("#ffbb68"))
+	_build_mentor(Vector3(3.5,0,4.0))
+	_build_street_console(Vector3(-2.8,0,3.6))
+	_build_mission_marker()
+	_build_trees_and_bushes()
+	_apply_day_look()
+	world_camera.fov = 42.0
+	world_camera.current = true
+	world_camera.global_position = player.global_position + Vector3(0,18,20)
+	world_camera.look_at(player.global_position+Vector3(0,2.3,-4.5),Vector3.UP)
 
-	var we := WorldEnvironment.new()
-	we.environment = env
-	add_child(we)
+func _apply_day_look() -> void:
+	if not is_instance_valid(world_environment): return
+	var index := clampi(campaign_day-1,0,DAY_PALETTES.size()-1)
+	var tint: Color = DAY_PALETTES[index]
+	sun_light.light_color = tint
+	world_environment.environment.ambient_light_color = Color("#788273").lerp(tint,0.16)
+	world_environment.environment.fog_light_color = tint.darkened(0.55).lerp(Color("#7d8d86"),0.58)
+	for lamp in get_tree().get_nodes_in_group("day_neon"):
+		var material := (lamp as MeshInstance3D).material_override as StandardMaterial3D
+		if material: material.emission = tint
 
-	var moon := DirectionalLight3D.new()
-	moon.name = "Moonlight"
-	moon.rotation_degrees = Vector3(-55, -30, 0)
-	moon.light_color = Color("#8aa8ff")
-	moon.light_energy = 0.22
-	moon.shadow_enabled = true
-	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	moon.directional_shadow_max_distance = 60.0
-	add_child(moon)
-
-	var fill := OmniLight3D.new()
-	fill.name = "SkyFill"
-	fill.position = Vector3(0, 16, 0)
-	fill.light_color = Color("#1d2e5a")
-	fill.light_energy = 0.08
-	fill.omni_range = 90.0
-	fill.shadow_enabled = false
-	add_child(fill)
-
-	var lamp_positions := [
-		Vector3(-7.5, 3.4, 6.0), Vector3(7.5, 3.4, 6.0),
-		Vector3(-7.5, 3.4, -2.0), Vector3(7.5, 3.4, -2.0),
-		Vector3(-7.5, 3.4, -10.0), Vector3(7.5, 3.4, -10.0),
-		Vector3(-7.5, 3.4, -18.0), Vector3(7.5, 3.4, -18.0),
-	]
-	for lp in lamp_positions:
-		var lamp := OmniLight3D.new()
-		lamp.name = "StreetLamp"
-		lamp.position = Vector3(lp.x, 3.5, lp.z)
-		lamp.light_color = Color("#4fd1ff")
-		lamp.light_energy = 2.8
-		lamp.omni_range = 8.5
-		lamp.shadow_enabled = true
-		add_child(lamp)
-
-	var spot := SpotLight3D.new()
-	spot.name = "AcademySpot"
-	spot.position = Vector3(0, 5.2, -12.8)
-	spot.rotation_degrees = Vector3(-72, 0, 0)
-	spot.light_color = Color("#ffb86e")
-	spot.light_energy = 5.0
-	spot.spot_range = 16.0
-	spot.spot_angle = 48.0
-	spot.shadow_enabled = true
-	add_child(spot)
-
-	var signs := [
-		{"pos": Vector3(0, 5.4, -12.4), "color": Color("#ff54d2"), "size": Vector3(7.0, 0.04, 2.2)},
-		{"pos": Vector3(-13.0, 3.8, 0.6), "color": Color("#ff54d2"), "size": Vector3(4.6, 0.04, 1.4)},
-		{"pos": Vector3(10.4, 3.8, -10.6), "color": Color("#46ecd2"), "size": Vector3(4.2, 0.04, 1.2)},
-		{"pos": Vector3(-19.4, 4.0, -8.8), "color": Color("#38c6ff"), "size": Vector3(4.0, 0.04, 1.2)},
-	]
-	for sp in signs:
-		var sign := _box("NeonSign", sp.pos, sp.size, _glow_mat(sp.color, 1.3))
-		add_child(sign)
-		var sg := OmniLight3D.new()
-		sg.position = sp.pos
-		sg.light_color = sp.color
-		sg.light_energy = 1.8
-		sg.omni_range = 10.0
-		add_child(sg)
-
-	for i in range(-5, 6):
-		var lz := -18 + i * 3.0
-		if lz > 8:
-			continue
-		for side in [-1.0, 1.0]:
-			var cl := OmniLight3D.new()
-			cl.position = Vector3(side * 5.6, 0.35, lz)
-			cl.light_color = Color("#1fe0ff")
-			cl.light_energy = 0.6
-			cl.omni_range = 2.8
-			add_child(cl)
-
-	var probe := ReflectionProbe.new()
-	probe.name = "PlazaReflection"
-	probe.position = Vector3(0, 1.2, -6.0)
-	probe.size = Vector3(110.0, 12.0, 104.0)
-	probe.intensity = 0.95
-	probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR
-	probe.ambient_color = Color("#0c122e")
-	probe.ambient_color_energy = 0.45
-	probe.box_projection = true
-	probe.update_mode = ReflectionProbe.UPDATE_ONCE
-	probe.extents = Vector3(55.0, 6.0, 52.0)
-	add_child(probe)
-	probe.update()
-
-	_build_rain()
-	_build_horizon_city()
-	_build_data_motes()
-
-func _build_rain() -> void:
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.6, 0.9, 1.0, 0.42)
-	mat.emission_enabled = true
-	mat.emission = Color("#4ad9ff")
-	mat.emission_energy_multiplier = 0.85
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-
-	var mesh := QuadMesh.new()
-	mesh.size = Vector2(0.014, 0.32)
-	mesh.material = mat
-
-	var proc := ParticleProcessMaterial.new()
-	proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	proc.emission_box_extents = Vector3(28, 9, 28)
-	proc.direction = Vector3(0.08, -1.0, 0.03)
-	proc.spread = 4.0
-	proc.initial_velocity_min = 13.0
-	proc.initial_velocity_max = 18.0
-	proc.gravity = Vector3(0, -0.8, 0)
-
-	_rain = GPUParticles3D.new()
-	_rain.name = "NeonRain"
-	_rain.amount = 220
-	_rain.lifetime = 2.0
-	_rain.explosiveness = 0.0
-	_rain.randomness = 0.95
-	_rain.process_material = proc
-	_rain.draw_pass_1 = mesh
-	_rain.emitting = true
-	add_child(_rain)
-
-func _update_rain() -> void:
-	if is_instance_valid(_rain):
-		var pulse = 0.8 + sin(_clock * 2.0) * 0.2
-		_rain.amount = int(220 * pulse)
-
-func _build_data_motes() -> void:
-	var colors := [_glow_mat(CYAN, 1.6), _glow_mat(MAGENTA, 1.5), _glow_mat(AMBER, 1.4)]
-	for i in range(32):
-		var x := -16.0 + float(i % 8) * 4.6
-		var z := -15.0 + float(i / 8) * 7.8
-		var y := 1.0 + float(i % 6) * 0.7
-		var mote := _sphere("DataMote", Vector3(x, y, z), 0.05, colors[i % 3])
-		add_child(mote)
-		_motes.append({"node": mote, "base_y": y, "phase": float(i) * 0.75})
-
-func _update_motes(delta: float) -> void:
-	for entry in _motes:
-		if not is_instance_valid(entry.node):
-			continue
-		entry.node.position.y = entry.base_y + sin(_clock * 1.5 + entry.phase) * 0.15
-
-func _build_horizon_city() -> void:
-	var shell := _material("horizon_shell", Color("#0a1226"), 0.60, 0.35)
-	var trim := _material("horizon_trim", Color("#1a243c"), 0.35, 0.72)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 4481
-	var x_positions := [-56.0, -28.0, 0.0, 28.0, 56.0]
-	var window_colors := [_glow_mat(Color("#2cb8ea"), 0.55), _glow_mat(Color("#9e4ae8"), 0.52), _glow_mat(Color("#ffaa4e"), 0.45)]
-	for index in x_positions.size():
-		var x := x_positions[index]
-		var height := rng.randf_range(28.0, 44.0)
-		var width := rng.randf_range(7.0, 10.0)
-		var depth := rng.randf_range(7.0, 9.5)
-		var z := -78.0 - rng.randf_range(0.0, 20.0)
-		var tower := _box("HorizonTower", Vector3(x, height * 0.5, z), Vector3(width, height, depth), shell)
-		add_child(tower)
-		var upper := _box("HorizonUpper", Vector3(x, height + 2.4, z), Vector3(width * 0.62, 4.8, depth * 0.62), trim)
-		add_child(upper)
-		var crown_col := CYAN if index % 3 == 0 else (MAGENTA if index % 3 == 1 else TEAL)
-		var crown := _box("HorizonCrown", Vector3(x, height + 4.88, z), Vector3(width * 0.56, 0.09, depth * 0.56), _glow_mat(crown_col, 1.1))
-		add_child(crown)
-		var front_z := z + depth * 0.5 + 0.03
-		var windows := []
-		var columns := maxi(2, int(width / 2.2))
-		var rows := mini(10, int(height / 3.2))
-		for row in range(rows):
-			for col in range(columns):
-				if rng.randf() > 0.30:
-					var wx := x + (float(col) - float(columns - 1) * 0.5) * (width / float(columns))
-					var wy := 3.6 + float(row) * (height - 5.6) / float(maxi(1, rows - 1))
-					windows.append(Vector3(wx, wy, front_z))
-		_add_window_multimesh("HorizonWindows", windows, Vector3(0.50, 0.30, 0.035), window_colors[index % window_colors.size()])
-
-	var moon_mesh := SphereMesh.new()
-	moon_mesh.radius = 0.5
-	moon_mesh.height = 1.0
-	moon_mesh.radial_segments = 32
-	moon_mesh.rings = 20
-	var moon := MeshInstance3D.new()
-	moon.name = "CityMoon"
-	moon.mesh = moon_mesh
-	moon.position = Vector3(-4, 33, -126)
-	moon.scale = Vector3(14.0, 14.0, 0.55)
-	moon.material_override = _glow_mat(Color("#a882ff"), 1.05)
-	moon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(moon)
-
-func _add_window_multimesh(name: String, points: Array[Vector3], size: Vector3, material: Material) -> void:
-	if points.is_empty():
-		return
-	var source := BoxMesh.new()
-	source.size = size
-	source.material = material
-	var multi := MultiMesh.new()
-	multi.transform_format = MultiMesh.TRANSFORM_3D
-	multi.mesh = source
-	multi.instance_count = points.size()
-	for i in points.size():
-		var t := Transform3D(Basis(), points[i])
-		multi.instance_set_transform(i, t)
-	var mm := MultiMeshInstance3D.new()
-	mm.name = name
-	mm.multimesh = multi
-	add_child(mm)
-
-func _mat(color: Color, roughness: float, emission: Color = Color.BLACK) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color
-	m.roughness = roughness
-	if color.a < 0.99:
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.metallic = 0.0
+func _world_material(color: Color, roughness: float = 0.8, emission: Color = Color.BLACK) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = roughness
+	if color.a < 0.99: material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	if emission != Color.BLACK:
-		m.emission_enabled = true
-		m.emission = emission
-		m.emission_energy_multiplier = 0.7
-	return m
+		material.emission_enabled = true
+		material.emission = emission
+		material.emission_energy_multiplier = 0.65
+	return material
 
-func _glow_mat(color: Color, energy: float) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color
-	m.roughness = 0.1
-	m.metallic = 0.0
-	m.emission_enabled = true
-	m.emission = color
-	m.emission_energy_multiplier = energy
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	return m
-
-func _box(name: String, pos: Vector3, size: Vector3, material: Material) -> MeshInstance3D:
+func _world_box(parent: Node3D, label: String, pos: Vector3, size: Vector3, color: Color, solid: bool = false, glow: bool = false) -> MeshInstance3D:
 	var mesh := BoxMesh.new()
 	mesh.size = size
-	var inst := MeshInstance3D.new()
-	inst.name = name
-	inst.mesh = mesh
-	inst.position = pos
-	inst.material_override = material
-	add_child(inst)
-	return inst
+	var visual := MeshInstance3D.new()
+	visual.name = label
+	visual.mesh = mesh
+	visual.position = pos
+	visual.material_override = _world_material(color,0.76,color if glow else Color.BLACK)
+	parent.add_child(visual)
+	if solid:
+		var body := StaticBody3D.new()
+		body.name = label+"Collision"
+		body.position = pos
+		parent.add_child(body)
+		var collider := BoxShape3D.new()
+		collider.size = size
+		var shape := CollisionShape3D.new()
+		shape.shape = collider
+		body.add_child(shape)
+	if glow: visual.add_to_group("day_neon")
+	return visual
 
-func _sphere(name: String, pos: Vector3, radius: float, material: Material) -> MeshInstance3D:
+func _world_sphere(parent: Node3D, label: String, pos: Vector3, radius: float, color: Color, glow: bool = false) -> MeshInstance3D:
 	var mesh := SphereMesh.new()
 	mesh.radius = radius
-	mesh.height = radius * 2.0
-	mesh.radial_segments = 12
-	mesh.rings = 8
-	var inst := MeshInstance3D.new()
-	inst.name = name
-	inst.mesh = mesh
-	inst.position = pos
-	inst.material_override = material
-	add_child(inst)
-	return inst
+	mesh.height = radius*2.0
+	mesh.radial_segments = 10
+	mesh.rings = 6
+	var visual := MeshInstance3D.new()
+	visual.name = label
+	visual.mesh = mesh
+	visual.position = pos
+	visual.material_override = _world_material(color,0.8,color if glow else Color.BLACK)
+	parent.add_child(visual)
+	if glow: visual.add_to_group("day_neon")
+	return visual
 
-func _cylinder(name: String, pos: Vector3, radius: float, height: float, material: Material, sides: int = 8) -> MeshInstance3D:
+func _world_cylinder(parent: Node3D, label: String, pos: Vector3, top: float, bottom: float, height: float, color: Color, sides: int = 8) -> MeshInstance3D:
 	var mesh := CylinderMesh.new()
-	mesh.top_radius = radius
-	mesh.bottom_radius = radius
+	mesh.top_radius = top
+	mesh.bottom_radius = bottom
 	mesh.height = height
 	mesh.radial_segments = sides
-	var inst := MeshInstance3D.new()
-	inst.name = name
-	inst.mesh = mesh
-	inst.position = pos
-	inst.material_override = material
-	add_child(inst)
-	return inst
-
-func _material(name: String, color: Color, roughness: float, metallic: float, emission: Color = Color.BLACK) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color
-	m.roughness = roughness
-	if color.a < 0.99:
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.metallic = metallic
-	if emission != Color.BLACK:
-		m.emission_enabled = true
-		m.emission = emission
-		m.emission_energy_multiplier = 0.7
-	return m
-
-func _spawn_kit_model(parent: Node3D, path: String, p_name: String, pos: Vector3, rot: Vector3, scl: Vector3, col: Color = Color.WHITE, accent: Color = Color.WHITE) -> Node3D:
-	var packed := load(path)
-	if not is_instance_valid(packed):
-		var box := _box("MissingModel_" + p_name, pos, Vector3(1, 1, 1), Color("#ff0000"), true, false)
-		return box
-	var inst := packed.instantiate()
-	inst.name = p_name
-	inst.position = pos
-	inst.rotation = Vector3(rot.x * PI / 180.0, rot.y * PI / 180.0, rot.z * PI / 180.0)
-	inst.scale = scl
-	parent.add_child(inst)
-	return inst
+	var visual := MeshInstance3D.new()
+	visual.name = label
+	visual.mesh = mesh
+	visual.position = pos
+	visual.material_override = _world_material(color,0.86)
+	parent.add_child(visual)
+	return visual
 
 func _build_ground_and_paths() -> void:
 	var concrete := _world_material(Color("#0f1424"), 0.72)
 	concrete.normal_texture = load("res://assets/textures/wet_pavers_normal.png") as Texture2D
 	concrete.normal_enabled = true
-	concrete.normal_scale = 0.10
 	concrete.uv1_triplanar = true
 	concrete.uv1_world_triplanar = true
 	concrete.uv1_scale = Vector3(0.10, 0.10, 0.10)
@@ -577,7 +283,6 @@ func _build_ground_and_paths() -> void:
 	plinth.metallic_specular = 0.55
 	plinth.normal_texture = load("res://assets/textures/wet_pavers_normal.png") as Texture2D
 	plinth.normal_enabled = true
-	plinth.normal_scale = 0.12
 	plinth.uv1_triplanar = true
 	plinth.uv1_world_triplanar = true
 	plinth.uv1_scale = Vector3(0.15, 0.15, 0.15)
@@ -599,17 +304,13 @@ func _build_ground_and_paths() -> void:
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7331
-	var i := 0
-	while i < 10:
-		var px := rng.randf_range(-30, 30)
-		var pz := rng.randf_range(-22, 14)
+	for _ in range(10):
+		px := rng.randf_range(-30, 30)
+		pz := rng.randf_range(-22, 14)
 		if absf(px) < 9 and absf(pz + 8) < 10:
 			continue
-		var pz_vec := Vector3(px, -0.074, pz)
-		var sz := Vector3(rng.randf_range(1.0, 2.2), 0.02, rng.randf_range(1.0, 2.2))
-		var pd := _box("RainPuddle", pz_vec, sz, puddle)
+		pd := _box("RainPuddle", Vector3(px, -0.074, pz), Vector3(rng.randf_range(1.0, 2.2), 0.02, rng.randf_range(1.0, 2.2)), puddle, false, false)
 		pd.rotation.y = rng.randf_range(0, TAU)
-		i += 1
 
 	var pipe := _world_material(Color("#1a2236"), 0.50)
 	pipe.metallic = 0.60
@@ -686,7 +387,7 @@ func _build_landmark_server(origin: Vector3, neon: Color) -> void:
 			var y := 0.75+shelf*0.52
 			_world_box(root,"Rack Drawer",Vector3(x,y,-2.68),Vector3(0.9,0.38,0.08),Color("#344350"))
 			for led in range(3):
-				var light_color: Color = [Color("#63edc0"),Color("#72caff"),Color("#ff6aa5")][(rack+shelf+led)%3]
+				var light_color: Color = [Color("#54ecc5"),Color("#72caff"),Color("#ee83b5"),Color("#c5e881")][(rack+shelf+led)%3]
 				_world_box(root,"Server LED",Vector3(x-0.26+led*0.25,y,-2.74),Vector3(0.07,0.055,0.035),light_color,false,true)
 	_world_box(root,"Cooling Tower",Vector3(7.0,1.5,-2.0),Vector3(1.5,3.0,2.0),Color("#526778"))
 	for i in range(5): _world_box(root,"Cooling Vent",Vector3(6.25+i*0.31,1.5,-3.06),Vector3(0.08,2.4,0.04),Color("#a2b1b6"))
@@ -739,16 +440,16 @@ func _add_3d_sign(parent: Node3D, pos: Vector3, text: String, tint: Color, size:
 
 func _build_mentor(pos: Vector3) -> void:
 	var npc := Node3D.new()
-	npc.name = "MentorJames"
+	npc.name = "MentorMira"
 	npc.position = pos
 	add_child(npc)
-	_world_cylinder(npc,"James Shadow",Vector3(0,0.025,0),0.48,0.48,0.03,Color(0.02,0.03,0.06,0.35),16)
-	_world_box(npc,"James Coat",Vector3(0,0.94,0),Vector3(0.76,1.25,0.52),Color("#624587"))
-	_world_box(npc,"James Hem",Vector3(0,0.39,0),Vector3(0.98,0.18,0.6),Color("#4b3668"))
-	_world_sphere(npc,"James Face",Vector3(0,1.78,-0.02),0.28,Color("#d7a18d"))
-	_world_sphere(npc,"James Hair",Vector3(0,1.98,0.04),0.31,Color("#251c2f"))
-	_world_box(npc,"James Visor",Vector3(0,1.79,-0.28),Vector3(0.45,0.1,0.045),Color("#6cf9d5"),false,true)
-	_world_box(npc,"James Badge",Vector3(0.23,1.1,-0.28),Vector3(0.15,0.17,0.04),Color("#ffcf7b"),false,true)
+	_world_cylinder(npc,"Mira Shadow",Vector3(0,0.025,0),0.48,0.48,0.03,Color(0.02,0.03,0.06,0.35),16)
+	_world_box(npc,"Mira Coat",Vector3(0,0.94,0),Vector3(0.76,1.25,0.52),Color("#624587"))
+	_world_box(npc,"Mira Hem",Vector3(0,0.39,0),Vector3(0.98,0.18,0.6),Color("#4b3668"))
+	_world_sphere(npc,"Mira Face",Vector3(0,1.78,-0.02),0.28,Color("#d7a18d"))
+	_world_sphere(npc,"Mira Hair",Vector3(0,1.98,0.04),0.31,Color("#251c2f"))
+	_world_box(npc,"Mira Visor",Vector3(0,1.79,-0.28),Vector3(0.45,0.1,0.045),Color("#6cf9d5"),false,true)
+	_world_box(npc,"Mira Badge",Vector3(0.23,1.1,-0.28),Vector3(0.15,0.17,0.04),Color("#ffcf7b"),false,true)
 	var name_tag := Label3D.new()
 	name_tag.text = "MIRA  /  MENTOR"
 	name_tag.position = Vector3(0,2.45,0)
@@ -922,7 +623,7 @@ func _build_hud() -> void:
 	var top := PanelContainer.new()
 	top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	top.offset_bottom = 58
-	top.add_theme_stylebox_override("panel", _panel_style(Color("#091320dd"), Color("#1b4355")))
+	top.add_theme_stylebox_override("panel", _panel_style(Color("#091320ed"), Color("#24777a")))
 	world_ui.add_child(top)
 	var bar := HBoxContainer.new()
 	bar.add_theme_constant_override("separation", 18)
@@ -1009,13 +710,13 @@ func _build_dialogue() -> void:
 	dialogue_panel.offset_left = -330
 	dialogue_panel.offset_right = 330
 	dialogue_panel.offset_top = -170
-	dialogue_panel.offset_bottom = 170
+	dialogue_panel.offset_bottom = 172
 	dialogue_panel.add_theme_stylebox_override("panel", _panel_style(Color("#091522f5"), Color("#53d9c2")))
 	hud.add_child(dialogue_panel)
 	dialogue_panel.visible = false
 	var dialogue_box := _vbox(dialogue_panel, 16)
 	_label(dialogue_box, "NEON HARBOR  /  MENTOR CHANNEL", 12, Color("#57dec0"))
-	_label(dialogue_box, "James", 30, Color("#eff8fc"))
+	_label(dialogue_box, "Mira", 30, Color("#eff8fc"))
 	var message := _label(dialogue_box, "You made it. The city looks complicated, but every system has a place to start. Come over to the workstation and we'll take it one step at a time.", 16, Color("#b5c9d8"))
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_button(dialogue_box, "VIEW TODAY'S MISSION", _dialogue_open_mission)
@@ -1121,11 +822,6 @@ func _mission_data() -> Dictionary:
 	if campaign_day == 3: return {"title":"The Network", "objective":"Inspect your workstation network identity and confirm that the local gateway responds."}
 	if campaign_day == 4: return {"title":"Network Tools", "objective":"Use ip, ss, traceroute, and network diagnostic tools."}
 	if campaign_day == 5: return {"title":"Packet Hunter", "objective":"Capture simulated traffic, inspect a packet, and stop the capture."}
-	if campaign_day == 6: return {"title":"Recon Begins", "objective":"Use Nmap to map open ports and services on fictional scan targets."}
-	if campaign_day == 7: return {"title":"First Assessment", "objective":"Perform network reconnaissance with Nmap, DNS, WHOIS."}
-	if campaign_day == 8: return {"title":"Web Foundations", "objective":"Inspect HTTP/HTTPS traffic, headers, and status codes."}
-	if campaign_day == 9: return {"title":"Web Investigation", "objective":"Investigate browser developer tools: elements, network, cookies, storage."}
-	if campaign_day == 10: return {"title":"Directory Discovery", "objective":"Perform web content discovery against the fictional web target."}
 	return {}
 
 func _current_tasks() -> Array:
@@ -1178,7 +874,7 @@ func _render_terminal(column: VBoxContainer) -> void:
 	terminal_output.custom_minimum_size.y = 280
 	terminal_output.add_theme_stylebox_override("normal", _panel_style(Color("#06101a"), Color("#193748")))
 	if terminal_lines.is_empty():
-		terminal_lines.append("[color=#59e6bd]Welcome, %s.[/color]\nTry [color=#7bd7ff]help[/color]. This environment simulates a Kali workstation for learning purposes only." % profile_name)
+		terminal_lines.append("[color=#59e6bd]Welcome, %s.[/color]\nType [color=#7bd7ff]help[/color]. This environment simulates a Kali workstation for learning purposes only." % profile_name)
 	terminal_output.text = "\n\n".join(terminal_lines)
 	column.add_child(terminal_output)
 	var form := HBoxContainer.new()
@@ -1321,45 +1017,25 @@ func _inspect_packet(index: int) -> String:
 	var packet: Dictionary = packet_events[index]
 	return "Frame %d\nEthernet II\nIPv4: %s → %s\nProtocol: %s\nLength: %d bytes" % [index + 1, packet.src, packet.dst, packet.protocol, packet.size]
 
-func _render_files(column: VBoxContainer) -> void:
-	_label(column, "VIRTUAL FILESYSTEM  /  NO HOST FILE ACCESS", 13, Color("#57dec0"))
-	_label(column, "Files", 29, Color("#eef6fc"))
-	_label(column, "/home/%s" % profile_name.to_lower(), 15, Color("#b5c9d9"))
-	var listing := VBoxContainer.new()
-	listing.add_theme_constant_override("separation", 8)
-	column.add_child(listing)
-	for item in ["Desktop/", "Documents/"]:
-		_label(listing, "▸  " + item, 16, Color("#b4cad9"))
-	if files.has("lab1"):
-		_label(listing, "▾  lab1/", 16, Color("#78e1c0"))
-	if files.has("lab1/notes.txt"):
-		_label(listing, "     ▤  notes.txt   (%s)" % files["lab1/notes.txt"].mode, 15, Color("#c7d5e0"))
-	if files.has("lab1/secret.txt"):
-		_label(listing, "     ▤  secret.txt   %s  owner: %s" % [files["lab1/secret.txt"].mode, files["lab1/secret.txt"].owner], 15, Color("#c7d5e0"))
-	if files.has("lab1/secret.txt"):
-		_label(listing, "     ▤  secret.txt   %s  owner: %s" % [files["lab1/secret.txt"].mode, files["lab1/secret.txt"].owner], 15, Color("#c7d5e0"))
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(spacer)
-	_label(column, "Create files in the terminal with mkdir and touch. Files exist only in this safe game simulation.", 14, Color("#8198aa"))
+func _render_files(command: String) -> void:
+	_list(command, terminal_output)
 
-func _render_network(column: VBoxContainer) -> void:
-	_label(column, "NETWORK LAB  /  FICTIONAL PRIVATE NETWORK", 13, Color("#57dec0"))
-	_label(column, "Network overview", 29, Color("#eef6fc"))
-	var map := HBoxContainer.new()
-	map.alignment = BoxContainer.ALIGNMENT_CENTER
-	map.add_theme_constant_override("separation", 18)
-	map.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(map)
-	for pair in [["PLAYER WORKSTATION", "eth0  •  192.168.1.10/24", "#2fcab5"], ["GATEWAY", "192.168.1.1  •  2 ms", "#65a6ff"], ["MISSION SERVER", "target.local  •  192.168.1.60", "#c982ff"]]:
-		var card := PanelContainer.new()
-		card.custom_minimum_size = Vector2(190, 150)
-		card.add_theme_stylebox_override("panel", _panel_style(Color("#102236"), Color(pair[2])))
-		map.add_child(card)
-		var details := _vbox(card, 14)
-		_label(details, pair[0], 13, Color(pair[2]), HORIZONTAL_ALIGNMENT_CENTER)
-		_label(details, pair[1], 14, Color("#d8e4ee"), HORIZONTAL_ALIGNMENT_CENTER)
-	_label(column, "Use `ip addr` and `ping gateway.local` in the terminal. The target is fictional and cannot route to the public internet.", 14, Color("#829aab"))
+func _render_network(command: String) -> void:
+	var output := ""
+	match command:
+		"ip addr":
+			output = "eth0: UP\n  inet 192.168.1.10/24\n  ether 00:1a:2b:3c:4d:5e"
+		"ping gateway.local":
+			output = _simulate_ping("gateway.local", "192.168.1.1", 2)
+		"ss":
+			output = "LISTEN 0    128    0.0.0.0:22   0.0.0.0:*\nLISTEN 0    128    127.0.0.1:3306   0.0.0.0:*"
+		"traceroute scanme.hackeroot.local": output = "traceroute to scanme.hackeroot.local (192.168.1.50), 30 hops max\n1  192.168.1.1 (192.168.1.1)  2.123 ms\n2  192.168.1.50 (192.168.1.50)  15 ms"
+		_else:
+			output = "network: command not found. Use: ip addr, ping, ss, traceroute"
+		terminal_output.add_text("\n>" + command + "\n" + output + "\n")
+		if not output.begins_with("Error") and not output.begins_with("Usage") and not output.begins_with("Usage"):
+			_check_mission_task("ip", input)
+			_refresh_mission_hud()
 
 func _render_packets(column: VBoxContainer) -> void:
 	_label(column, "PACKET INSPECTOR  /  SIMULATED TRAFFIC", 13, Color("#57dec0"))
@@ -1642,8 +1318,3 @@ func _find_button(root: Node, text: String) -> Button:
 		var button := node as Button
 		if button.text == text: return button
 	return null
-'''
-with open('/home/zuhair/Projects/HackerRoot/godot/scripts/hub.gd', 'w') as f:
-    f.write(content)
-print("hub.gd written successfully")
-PYEOF

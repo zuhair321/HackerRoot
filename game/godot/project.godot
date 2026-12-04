@@ -1,0 +1,30 @@
+[config]
+name="HACKER ROOT"
+version="4.2"
+config_version=4
+
+[application]
+config/name="Hacker Root"
+config/icon="res://assets/models/cyber_kit/Platforms/Platform_4x2.gltf"
+
+[display]
+window/title="HACKER ROOT - Cybersecurity RPG"
+window/width=1280
+window/height=720
+window/resizable=true
+window/vsync_enabled=true
+
+[rendering]
+renderer/rendering_method="forward_plus"
+renderer/quality/shadows/quality=1
+
+[input]
+action_names = ["move_forward", "move_back", "move_left", "move_right", "interact", "jump"]
+action_events = [
+	{"event": {"type": "InputEventKey", "key_code": 87}}, # W
+	{"event": {"type": "InputEventKey", "key_code": 83}}, # S
+	{"event": {"type": "InputEventKey", "key_code": 65}}, # A
+	{"event": {"type": "InputEventKey", "key_code": 68}}, # D
+	{"event": {"type": "InputEventKey", "key_code": 32}}, # Space
+	{"event": {"type": "InputEventKey", "key_code": 32}}, # Space (jump)
+]

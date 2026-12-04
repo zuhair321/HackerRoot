@@ -1,24 +1,16 @@
-// HACKER ROOT — Campaign Prototype Entry Point (Days 1–5)
-// Single-player only. No multiplayer.
+// HACKER ROOT — Campaign Prototype Entry Point
+// Single-player cybersecurity learning RPG with CLI + Godot 3D
 
-const path = require('path');
-const fs = require('fs');
-
-// Simulation modules
 const VirtualComputer = require('./simulation/filesystem/VirtualComputer');
 const CommandEngine = require('./simulation/commands/CommandEngine');
 const NetworkEngine = require('./simulation/network/NetworkEngine');
 const PacketEngine = require('./simulation/packets/PacketEngine');
-
-// Campaign mission loader
 const MissionLoader = require('./campaign/missions/MissionLoader');
-
-// UI stub (renders to terminal for CLI prototype)
-const UI = require('./ui/TerminalUI');
+const { exec } = require('child_process');
 
 class Game {
-  constructor(options = {}) {
-    this.version = '1.0.0-prototype';
+  constructor() {
+    this.version = '2.0.0-prototype';
     this.day = 1;
     this.player = null;
     this.virtualComputer = null;
@@ -26,15 +18,15 @@ class Game {
     this.networkEngine = null;
     this.packetEngine = null;
     this.missionLoader = null;
-    this.ui = options.ui || null;
+    this.ui = null;
     this.running = false;
   }
 
   async init() {
-    if (!this.ui) this.ui = new UI();
-    this.ui.render('╔════════════════════════════════════════════════════════════╗');
+    this.ui = new UI();
+    this.ui.render('╔═════════════════════════════════════════════════════════════╗');
     this.ui.render('║  HACKER ROOT — Campaign Prototype                          ║');
-    this.ui.render('║  Days 1–5 | Single-Player | No Multiplayer                 ║');
+    this.ui.render('║  Days 1–5 | Single-Player | CLI + Godot 3D World           ║');
     this.ui.render('╚════════════════════════════════════════════════════════════╝\n');
 
     // Initialize simulation layers
@@ -52,7 +44,7 @@ class Game {
     await this.missionLoader.loadDay(this.day);
 
     this.running = true;
-    this.ui.render(`Day ${this.day} campaign loaded. Type 'help' for commands.\n`);
+    this.ui.render('Day ' + this.day + ' campaign loaded. Type \'help\' for commands.\n');
     this.ui.render('> ');
   }
 
@@ -72,7 +64,7 @@ class Game {
       return;
     }
     if (trimmed === 'day') {
-      this.ui.render(`Current day: ${this.day}\n`);
+      this.ui.render('Current day: ' + this.day + '\n');
       this.ui.render('> ');
       return;
     }
@@ -93,15 +85,15 @@ class Game {
       const result = await this.commandEngine.execute(trimmed);
       if (result.output) this.ui.render(result.output + '\n');
       // Check mission task completion
-      await this.missionLoader.checkTask(this.day, trimmed, result);
+      this.missionLoader.checkTask(this.day, trimmed, result);
       if (result.prompt !== false) this.ui.render('> ');
     } catch (err) {
-      this.ui.render(`Error: ${err.message}\n> `);
+      this.ui.render('Error: ' + err.message + '\n> ');
     }
   }
 
   showHelp() {
-    this.ui.render('Available commands:\n');
+    this.ui.render('\nAvailable commands:\n');
     this.ui.render('  help        — Show this help');
     this.ui.render('  day         — Show current campaign day');
     this.ui.render('  status      — Show player/system status');
@@ -113,10 +105,10 @@ class Game {
 
   showStatus() {
     const pc = this.virtualComputer.state();
-    this.ui.render(`Player: ${pc.user} | Day: ${this.day}\n`);
-    this.ui.render(`CWD: ${pc.cwd}\n`);
-    this.ui.render(`Network: ${this.networkEngine.summary()}\n`);
-    this.ui.render(`Packets captured: ${this.packetEngine.count()}\n`);
+    this.ui.render('Player: ' + pc.user + ' | Day: ' + this.day + '\n');
+    this.ui.render('CWD: ' + pc.cwd + '\n');
+    this.ui.render('Network: ' + this.networkEngine.summary() + '\n');
+    this.ui.render('Packets captured: ' + this.packetEngine.count() + '\n');
   }
 }
 
@@ -133,7 +125,7 @@ if (require.main === module) {
     rl.on('line', (line) => {
       if (!game.running) { rl.close(); return; }
       game.handleInput(line).catch((err) => {
-        game.ui.render(`Error: ${err.message}\n> `);
+        game.ui.render('Error: ' + err.message + '\n> ');
       });
     });
     rl.on('close', () => {
