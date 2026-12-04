@@ -1,0 +1,23 @@
+[gd_scene load_steps=5 format=3 uid="uid://coxrim0wcg7r7"]
+
+[ext_resource type="Script" path="res://scripts/hub.gd" id="1_hub"]
+[ext_resource type="Script" path="res://scripts/world/follow_camera.gd" id="2_camera"]
+[ext_resource type="Script" path="res://scripts/world/cyberpunk_world.gd" id="3_world"]
+[ext_resource type="Script" path="res://scripts/ui/neon_theme.gd" id="4_ui"]
+
+[node name="HackerRoot" type="Node3D"]
+script = ExtResource("1_hub")
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 8)
+current = true
+fov = 42.0
+script = ExtResource("2_camera")
+
+[node name="CanvasLayer" type="CanvasLayer" parent="."]
+
+[node name="CyberpunkWorld" type="Node3D" parent="."]
+script = ExtResource("3_world")
+
+[node name="NeonTheme" type="Node" parent="."]
+script = ExtResource("4_ui")

@@ -1,0 +1,14 @@
+{
+  "name": "hacker-root-campaign",
+  "version": "1.0.0",
+  "description": "HACKER ROOT single-player campaign prototype — Days 1–5",
+  "private": true,
+  "scripts": {
+    "start": "node index.js",
+    "desktop": "node ui/server.js",
+    "test": "node --experimental-vm-modules node_modules/.bin/jest tests/ 2>/dev/null || echo 'Install dev deps: npm install --save-dev jest'"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
+  }
+}

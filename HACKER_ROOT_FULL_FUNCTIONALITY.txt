@@ -1,0 +1,1021 @@
+HACKER ROOT
+MASTER GAME FUNCTIONALITY & PRODUCT SPECIFICATION
+Version: 1.0
+Document type: Product vision, functional scope, gameplay systems, learning systems, technical requirements and roadmap
+Status: Concept specification — features are proposed, not yet implemented.
+
+======================================================================
+1. PRODUCT VISION
+======================================================================
+
+HACKER ROOT is a persistent online 2D cybersecurity RPG and practical cybersecurity learning simulator. It combines a story-driven cyberpunk world, a simulated Kali/Linux workstation, a Cisco Packet Tracer-style networking laboratory, realistic but isolated cybersecurity labs, multiplayer organizations, Red Team vs Blue Team competition, certifications, fictional online jobs, an in-game economy, and a professional player portfolio.
+
+Core promise:
+Learn. Hack. Defend. Compete. Build Your Legacy.
+
+The game should teach practical skills through doing, not only through videos, quizzes, or multiple-choice questions. Players should configure systems, build networks, investigate incidents, troubleshoot faults, submit evidence, write reports, collaborate, and demonstrate competency.
+
+The product direction is a hybrid: RPG + realistic cybersecurity simulator. The intended business model is free-to-play with optional cosmetic purchases. Competitive advantages, skill credentials, respect, XP and contract outcomes must never be purchasable.
+
+The long-term ambition is a complete cybersecurity universe. A one-year roadmap is a planning target, not a guarantee that every advanced feature can reach production quality within twelve months. Deliver working releases in stages.
+
+======================================================================
+2. PRODUCT PRINCIPLES
+======================================================================
+
+2.1 Learning by doing
+- Teach through practical interactive missions and repeatable labs.
+- Explain what a command or configuration does and why it matters.
+- Give contextual hints without always revealing the answer.
+- Evaluate the player's actual result, not just whether they clicked a button.
+- Track skills separately from general XP.
+
+2.2 Realism with safe boundaries
+- Simulate realistic operating systems, network equipment, protocols and security workflows.
+- All offensive security activity must be limited to game-owned, isolated, explicitly authorized targets.
+- Never allow game terminals to execute arbitrary commands on the host server, another player's computer or public internet systems.
+- Use fictional companies, synthetic users, fake credentials and fabricated records.
+- No real personal data, real-world attack targets, or uncontrolled malware execution.
+
+2.3 Fair competition
+- Important state and rewards are server-authoritative.
+- Clients cannot decide their own XP, currency, certificates, mission success, rankings or payouts.
+- Prevent cheating, collusion, duplicate submissions, reward farming and marketplace fraud.
+- Competitive modes should be balanced and should not reward players for buying items.
+
+2.4 Professional credibility
+- Certificates issued by the game must be labeled as HACKER ROOT game credentials unless formal external accreditation is obtained.
+- Never imply game certificates are equivalent to Security+, CCNA, OSCP, CISSP or another independent qualification.
+- Public profile, certificate and recruiter visibility must be opt-in and privacy-controlled.
+
+2.5 Modular, data-driven development
+- Missions, dialogue, learning modules, lab definitions, items and achievements should be data-driven.
+- Keep the game client, authoritative game backend and cybersecurity simulation services separated.
+- Maintain versioned product requirements, architecture decisions, database schemas, test plans and release notes.
+
+======================================================================
+3. GAME WORLD AND RPG
+======================================================================
+
+3.1 2D cyberpunk world
+- Explore a connected or hub-based city with districts.
+- Possible districts: residential apartment, hacker café, university, corporate district, data center, research campus, underground market, security operations center, training academy and organization headquarters.
+- NPCs, doors, terminals, shops, mission boards and interactive objects.
+- Day/night and weather variations where useful.
+- Player movement, interaction prompts, animation, emotes and accessibility options.
+- Loading and world streaming should be optimized for modest computers and network connections.
+
+3.2 Story campaign
+- Multi-chapter story with meaningful NPCs, dialogue, objectives, clues and consequences.
+- Fictional corporations, security incidents, rival groups, journalists, researchers, investigators and mentors.
+- Branching choices may affect relationships, mission availability, faction standing and future dialogue.
+- Campaign missions teach real concepts in controlled fictional environments.
+- Mission structure: briefing, learning objective, preparation, practical task, validation, debrief, reward and optional challenge.
+- Save checkpoints and mission state.
+- Provide difficulty options and optional hints.
+
+3.3 Living world
+- Dynamic fictional incidents: suspicious logins, data exposure, service outages, compromised endpoints, misconfigured cloud services and simulated ransomware events.
+- NPC memory of meaningful player interactions and completed work.
+- Seasonal storylines and community-wide objectives.
+- World events should be reproducible and testable; AI may vary narrative but cannot arbitrarily award valuable rewards.
+
+3.4 Player housing and customization
+- Personal room, workstation, office and organization HQ.
+- Furniture, lighting, posters, computer setups, monitors, keyboards, clothing, profile frames and visual effects.
+- Cosmetic customization should not create competitive advantages.
+
+======================================================================
+4. VIRTUAL KALI / LINUX WORKSTATION
+======================================================================
+
+Each player has an in-game virtual computer with a desktop environment and a persistent virtual filesystem. It should feel authentic while remaining a safe simulation.
+
+4.1 Desktop components
+- Login screen and user session.
+- Desktop, window manager, panels, menus and application launcher.
+- Terminal emulator and simulated shell.
+- File manager with directories, files, copy, move, rename, delete and properties.
+- Text editor with create, edit, save and exit.
+- Browser connected to fictional in-game websites only.
+- Settings, display, keyboard and accessibility controls.
+- Task/process viewer.
+- Network manager and connection status.
+- Package manager and software center.
+- Storage manager and disk usage.
+- Logs viewer and notifications.
+
+4.2 Linux learning topics
+- Linux history, distributions, kernel, shell and desktop environments.
+- Kali Linux purpose and responsible use.
+- Users, groups, root, sudo and least privilege.
+- Filesystem hierarchy and absolute/relative paths.
+- Files, directories, permissions, ownership and processes.
+- Services, package management, storage, networking and logs.
+- Help system, manual pages and command history.
+
+4.3 Initial command curriculum
+- Identity and system: whoami, id, groups, hostname, uname, date.
+- Navigation: pwd, ls, cd, tree.
+- File operations: mkdir, touch, cp, mv, rm.
+- Read and edit: cat, less, head, tail, nano.
+- Search: find, grep, wc.
+- Permissions: chmod, chown, sudo (controlled simulated privilege).
+- Packages: apt, dpkg (simulated repository and package database).
+- Processes: ps, top, kill (only virtual processes).
+- Services: systemctl (simulated services).
+- Storage: df, du, free.
+- Network inspection: ip, ping, ss, hostnamectl.
+- Logs and help: journalctl, history, man, --help.
+
+4.4 Simulation requirements
+- Commands must change virtual state, not just print prerecorded outputs.
+- Implement a parser, command registry, virtual filesystem, permissions model, process model, service model and package database.
+- Validate command arguments and return useful errors.
+- Persist virtual machine state and filesystem safely.
+- No direct arbitrary host shell execution.
+- Add unit tests for command parsing, permissions, file operations and state persistence.
+
+======================================================================
+5. NETWORKING ACADEMY — TCP/IP, OSI AND CISCO-STYLE SIMULATOR
+======================================================================
+
+Networking is a major core pillar. The target is a Packet Tracer-style educational network simulator, built progressively. Do not claim complete Cisco Packet Tracer compatibility unless it is genuinely achieved and tested.
+
+5.1 Learning curriculum
+A. Fundamentals
+- What a network is and why networks exist.
+- LAN, WAN, WLAN, PAN, MAN and enterprise networks.
+- Topologies: star, mesh, bus, ring, hybrid and hierarchical.
+- Bandwidth, throughput, latency, jitter, packet loss and duplex.
+- Physical media: copper, fiber, wireless and connectors.
+- Network devices and their roles.
+
+B. Models and protocols
+- OSI seven-layer model.
+- TCP/IP four-layer model.
+- Mapping between OSI and TCP/IP.
+- Encapsulation and decapsulation.
+- Ethernet frames, IP packets, TCP segments and UDP datagrams.
+- MAC addresses, IP addresses, ports and protocol numbers.
+- DNS, DHCP, HTTP, HTTPS, SSH, FTP, SMTP, ICMP, ARP and NTP.
+
+C. Addressing and subnetting
+- Binary and decimal conversion.
+- IPv4 address structure.
+- Network address, host range and broadcast address.
+- Subnet masks and CIDR notation.
+- Subnetting and VLSM.
+- Private and public address concepts.
+- IPv6 address notation, prefix lengths, link-local and global unicast concepts.
+- Default gateway and DNS configuration.
+
+D. Switching
+- Ethernet switching and MAC learning.
+- MAC address table.
+- Broadcast domains and collision-domain concepts.
+- VLAN creation and assignment.
+- Access and trunk ports.
+- 802.1Q tagging.
+- Inter-VLAN routing.
+- Spanning Tree Protocol concepts and loop prevention.
+- Port security and switch management.
+
+E. Routing
+- Router interfaces and interface state.
+- Routing tables and longest-prefix match.
+- Connected, static and default routes.
+- Dynamic routing concepts.
+- OSPF fundamentals and neighbor relationships.
+- Route selection and troubleshooting.
+- Inter-VLAN routing using router-on-a-stick and Layer 3 switching.
+
+F. Network services
+- DHCP pools, leases, exclusions and relay concepts.
+- DNS zones and records.
+- NAT and PAT.
+- HTTP and HTTPS server configuration.
+- FTP/SFTP concepts.
+- NTP, logging and basic monitoring.
+- Basic mail service concepts.
+
+G. Wireless, WAN and security
+- Access points, SSIDs, channels and wireless security.
+- WPA2/WPA3 concepts.
+- WAN links and internet edge design.
+- VPN concepts.
+- ACLs and firewall policies.
+- Network segmentation and management-plane security.
+- QoS fundamentals and redundancy concepts.
+
+H. Troubleshooting
+- Physical link and interface state.
+- Incorrect IP address, mask or gateway.
+- DNS resolution failure.
+- DHCP failure.
+- VLAN mismatch.
+- Trunk configuration mismatch.
+- Routing errors and missing routes.
+- ACL/firewall blocking.
+- Duplex/speed mismatch concepts.
+- Packet loss, latency and routing loops.
+
+5.2 Simulated equipment
+- PCs and laptops.
+- Servers and service hosts.
+- Layer 2 switches.
+- Layer 3 switches.
+- Routers.
+- Hubs for legacy learning.
+- Wireless routers and access points.
+- Firewalls.
+- Printers and IoT devices.
+- Modems and WAN/cloud objects.
+- Cables and interface modules where supported.
+
+5.3 Equipment configuration
+Each device should expose:
+- Device model/type and capabilities.
+- Interfaces, port names, link state and speed.
+- Configuration state.
+- Addressing and routing information.
+- Logs and status.
+- CLI where appropriate.
+- GUI configuration where appropriate.
+- Help and command reference.
+- Reset, save and load configuration.
+- A history of relevant configuration changes.
+
+5.4 Cisco-style CLI learning
+Provide a Cisco IOS-inspired command experience, clearly identified as a game implementation and not licensed Cisco IOS.
+
+Initial command families:
+- enable
+- disable
+- configure terminal
+- hostname
+- interface
+- ip address
+- no shutdown
+- shutdown
+- description
+- show running-config
+- show startup-config
+- show ip interface brief
+- show interfaces
+- show ip route
+- show arp
+- show mac address-table
+- show vlan brief
+- show spanning-tree
+- ping
+- traceroute
+- copy running-config startup-config
+- vlan
+- switchport mode access
+- switchport mode trunk
+- switchport access vlan
+- ip route
+- router ospf
+- network
+- access-list
+- ip nat
+- service dhcp / DHCP configuration equivalents supported by the simulator.
+
+Commands must validate mode, syntax, device capabilities and configuration state. Outputs must be generated from actual simulated state. Implement command families in phases; do not pretend every command is supported before it exists.
+
+5.5 Visual topology builder
+- Drag and drop network devices onto a canvas.
+- Connect compatible ports using cables.
+- Show link status and interface labels.
+- Configure device properties and addressing.
+- Group, label and organize networks.
+- Save, load, duplicate and share topologies.
+- Export a network diagram or configuration report.
+- Validate topology constraints and show helpful errors.
+- Allow both GUI-based and CLI-based configuration.
+
+5.6 Packet simulation and inspector
+- Animate packets through devices.
+- Step, pause, resume and replay.
+- Inspect source/destination MAC, source/destination IP, protocol, ports and relevant headers.
+- Show encapsulation and decapsulation.
+- Explain ARP resolution, switching, routing and next-hop behavior.
+- Show why a packet was forwarded, dropped or delayed.
+- Support packet filters and event timelines.
+- Add a Wireshark-style analyzer for simulated captures and filters.
+
+5.7 Network simulator engine
+Build a separate deterministic simulation engine rather than hardcoding diagrams.
+Core engine concepts:
+- Device model and capability definitions.
+- Interface model and cable/link model.
+- Layer 2 forwarding and MAC learning.
+- ARP cache and resolution.
+- IPv4/IPv6 addressing and subnet calculations.
+- Routing tables and next-hop decisions.
+- VLAN separation and trunk tagging.
+- DHCP and DNS service simulation.
+- TCP/UDP transport behavior at the level needed for learning.
+- Packet/event pipeline and packet inspection.
+- Firewall/ACL decision engine.
+- Fault injection and deterministic replay.
+- Versioned device configurations and topology files.
+
+5.8 Networking practical assessments
+- Build a small LAN.
+- Configure a router and default gateway.
+- Subnet a multi-department company.
+- Configure VLANs and trunk links.
+- Configure inter-VLAN routing.
+- Configure static routing between sites.
+- Configure DHCP and DNS.
+- Build a wireless network.
+- Secure a network with ACLs.
+- Troubleshoot a deliberately broken enterprise topology.
+- Final capstone: design, configure, test, document and defend an enterprise network.
+
+======================================================================
+6. CYBERSECURITY LABS
+======================================================================
+
+All labs must be game-owned and isolated.
+
+6.1 Red Team
+- Scope and authorization checks.
+- Asset discovery in fictional networks.
+- Service and version identification.
+- Web application testing.
+- Authentication and access-control testing.
+- Safe vulnerability validation.
+- Evidence capture.
+- Severity and impact assessment.
+- Professional vulnerability reports.
+- Remediation verification.
+- Bug bounty-style fictional programs with duplicate handling.
+
+6.2 Blue Team / SOC
+- Security monitoring dashboard.
+- Event and log collection.
+- Alert triage and prioritization.
+- Detection rules and tuning.
+- Firewall and ACL configuration.
+- Endpoint investigation.
+- Incident containment and recovery.
+- Patch and hardening workflows.
+- Threat hunting in synthetic datasets.
+- Incident timeline and final report.
+
+6.3 Web application security
+- Fictional websites, APIs, databases and authentication systems.
+- Common web security weakness scenarios.
+- Input validation and output encoding.
+- Access control and session management.
+- Secure configuration.
+- API authorization and rate limiting.
+- Evidence and remediation workflow.
+- OWASP learning path and safe practical exercises.
+
+6.4 Digital forensics
+- Synthetic disk images and file systems.
+- File metadata and timestamps.
+- Logs and browser artifacts.
+- Network capture analysis.
+- Evidence handling and chain of custody.
+- Timeline reconstruction.
+- Hashing and integrity verification.
+- Forensic report writing.
+
+6.5 Malware analysis
+- Harmless simulated samples and behavior traces.
+- Static metadata inspection.
+- Process and file behavior visualization.
+- Indicators of compromise.
+- Sandbox-only behavioral analysis.
+- Defensive detection and containment.
+- Never execute uncontrolled real malware on game infrastructure.
+
+6.6 Cloud and infrastructure security
+- Fictional cloud accounts and resources.
+- Identity and access management concepts.
+- Storage permissions and exposure.
+- Network security groups.
+- Logging and monitoring.
+- Misconfiguration discovery and remediation.
+- Container and virtual infrastructure security concepts.
+
+======================================================================
+7. STORY MISSIONS AND GAMEPLAY LOOP
+======================================================================
+
+Mission categories:
+- Linux administration.
+- Networking and network engineering.
+- Web security.
+- Red Team investigations.
+- Blue Team defense.
+- SOC analysis.
+- Digital forensics.
+- Incident response.
+- Cloud security.
+- Team operations.
+- Professional client contracts.
+
+Each mission should contain:
+- Unique mission ID and version.
+- Story briefing and learning outcomes.
+- Required knowledge and recommended level.
+- Fictional target scope.
+- Starting environment state.
+- Tasks and optional objectives.
+- Hints and learning resources.
+- Deterministic validation criteria.
+- Evidence requirements.
+- Reward calculation.
+- Debrief and explanation.
+- Test cases.
+
+A mission should not be marked successful solely because the player clicked a completion button. Validate configuration, evidence, outcome or other measurable task requirements.
+
+======================================================================
+8. MULTIPLAYER AND SOCIAL SYSTEMS
+======================================================================
+
+- Account registration, login and secure session management.
+- Persistent player profiles.
+- Server-authoritative character movement and interactions.
+- Shared hubs and instanced mission spaces.
+- Friends, invitations, parties and presence.
+- Global, group, party and private chat.
+- Chat moderation, mute, block and report.
+- Team matchmaking and mission lobbies.
+- Reconnect support and graceful disconnect handling.
+- Organization/guild creation and management.
+- Organization roles, permissions, recruitment and member history.
+- Shared headquarters and organization progression.
+- Cooperative missions and competitive matches.
+- Spectator mode and match replay where feasible.
+- Region-aware matchmaking and network performance telemetry.
+
+======================================================================
+9. RED TEAM VS BLUE TEAM COMPETITION
+======================================================================
+
+- Asymmetric team objectives in fictional networks.
+- Red Team performs authorized simulated discovery and exploitation tasks.
+- Blue Team monitors, detects, contains and restores.
+- Match timers, objectives, evidence and scoring.
+- Multiple difficulty tiers and network sizes.
+- Matchmaking based on skill and role.
+- Replay and post-match analysis.
+- Seasonal ladders and tournaments.
+- Anti-cheat and server-side event validation.
+- No live-world or public-internet targets.
+
+Scoring should reward correct objectives, quality of evidence, speed where appropriate, defensive resilience, teamwork and professional conduct—not exploit spam or destructive behavior.
+
+======================================================================
+10. ORGANIZATIONS, GUILDS AND COMMUNITY
+======================================================================
+
+- Create and name organizations.
+- Organization emblem and profile.
+- Recruitment, applications and invitations.
+- Roles such as owner, administrator, team leader, mentor and member.
+- Permission controls and audit logs.
+- Organization HQ customization.
+- Shared training labs and team missions.
+- Organization contracts and pooled virtual funds.
+- Organization tournaments and rankings.
+- Member activity and contribution records.
+- Dispute and leadership-transfer rules.
+
+======================================================================
+11. CERTIFICATIONS AND SKILL ASSESSMENT
+======================================================================
+
+Proposed game-issued credentials:
+- Linux Fundamentals.
+- Kali/Linux Workstation Operator.
+- Networking Fundamentals.
+- TCP/IP and OSI Foundations.
+- Network Configuration Specialist.
+- Switching and Routing Practitioner.
+- Network Security Associate.
+- Web Security Researcher.
+- Penetration Testing Lab Specialist.
+- SOC Analyst.
+- Digital Forensics Practitioner.
+- Incident Response Specialist.
+- Cloud Security Foundations.
+- Advanced Cybersecurity Operator.
+
+Certification requirements:
+- Practical assessment, not just quiz questions.
+- Defined skill outcomes and scoring rubric.
+- Assessment version and difficulty.
+- Anti-cheat and identity safeguards appropriate to the value of the credential.
+- Unique certificate ID.
+- Player username or chosen display name.
+- Issue date and status.
+- Assessment score and skill outcomes.
+- Verification page and QR code.
+- Revocation or correction process.
+- Downloadable PDF.
+- Player-controlled public visibility.
+
+Credential status:
+- Clearly label as HACKER ROOT game-issued.
+- Do not claim external accreditation unless a real partnership exists.
+- Do not sell certificates or allow direct purchase of a passing result.
+- Maintain auditable assessment records.
+
+======================================================================
+12. JOB MARKETPLACE AND CONTRACTS
+======================================================================
+
+Fictional companies post tasks such as:
+- Linux server configuration audit.
+- Network design and troubleshooting.
+- Web application security assessment.
+- SOC alert investigation.
+- Incident response.
+- Digital forensics.
+- Firewall and network hardening.
+- Cloud configuration review.
+- Vulnerability report validation.
+
+Contract lifecycle:
+1. Company publishes scope, requirements, deadline and reward.
+2. Player or organization applies or accepts.
+3. Funds may be reserved in an in-game escrow ledger.
+4. Player performs work in the authorized game environment.
+5. Player submits evidence and professional report.
+6. Reviewer or deterministic validator checks requirements.
+7. Contract is approved, rejected with reasons or disputed.
+8. Reward is released or returned according to rules.
+9. Both sides receive a transaction and reputation record.
+
+Safeguards:
+- Clear scope and acceptance criteria.
+- Duplicate finding handling.
+- Anti-collusion and anti-farming.
+- Reviewer quality controls.
+- Dispute and appeal process.
+- Rate limits and fraud detection.
+- No real-world unauthorized work.
+- No real-money cashout at initial launch.
+
+======================================================================
+13. IN-GAME ECONOMY AND MARKETPLACE
+======================================================================
+
+Currency: Cyber Credits (CR), a fictional in-game currency.
+
+Ways to earn:
+- Campaign missions.
+- Validated contracts.
+- Tournaments.
+- Daily and weekly operations.
+- Teaching and approved mentorship.
+- Community challenges.
+- Approved player-created content.
+
+Ways to spend:
+- Clothing and cosmetics.
+- Workstation appearance.
+- Monitors, keyboards and desk appearance.
+- Room and HQ decorations.
+- Approved lab themes and noncompetitive convenience features.
+- Cosmetic effects, titles and profile frames.
+- Other balanced virtual items.
+
+Economy rules:
+- CR is separate from real money.
+- No cashout or real-money account trading at launch.
+- No purchasing XP, skill, certification, respect, rankings or contract success.
+- Avoid pay-to-win.
+- Maintain transaction logs, limits, fraud detection and economy monitoring.
+- Ensure learning and competitive participation do not require expensive purchases.
+- Marketplace trading should be limited to approved items and protected by server-side validation.
+
+======================================================================
+14. RESPECT, REPUTATION AND PLAYER PROFILES
+======================================================================
+
+Keep XP, skill, trust and respect separate.
+
+Suggested dimensions:
+- Technical Skill: demonstrated practical ability.
+- Professional Trust: reliability, evidence integrity and contract behavior.
+- Team Respect: verified collaboration and mentorship.
+- Competitive Reputation: tournament and match performance.
+- Community Conduct: moderation and fair-play history.
+
+Respect must not be a simple popularity counter. Endorsements should be tied to verified shared work and protected against farming, collusion and harassment.
+
+Profile features:
+- Display name and avatar.
+- Level, XP and career specialization.
+- Verified skill badges.
+- Certificates and verification links.
+- Completed contracts and approved reports.
+- Tournament history.
+- Organization membership and leadership.
+- Mentorship and community contributions.
+- Optional public portfolio.
+- Optional recruiter visibility.
+- Downloadable CV.
+- Privacy controls and blocking/reporting controls.
+
+Possible titles:
+Newcomer, Apprentice, Operator, Specialist, Elite Researcher, Legendary Hacker, Root Legend.
+Titles must be earned through defined criteria and should not be based only on playtime.
+
+======================================================================
+15. AI FEATURES
+======================================================================
+
+Potential AI-assisted features:
+- NPC dialogue and contextual character memory.
+- AI mentor that explains concepts and offers graduated hints.
+- Adaptive practice recommendations.
+- Variations of fictional incidents and lab data.
+- Mock technical interviews.
+- Report feedback and writing quality suggestions.
+- Mission debrief explanations.
+- Instructor assistance for creating assignments.
+
+AI safety and reliability:
+- AI must not execute arbitrary commands or perform live attacks.
+- AI-generated scenarios must be validated against known safe templates.
+- AI cannot unilaterally issue certificates, release valuable contract payouts or alter competitive rankings.
+- Keep a deterministic assessment engine and auditable scoring rules.
+- Give players clear indication when content is AI-generated.
+- Provide human moderation and appeal routes.
+
+======================================================================
+16. PLAYER-CREATED CONTENT AND EDUCATION
+======================================================================
+
+- Player-created network topologies.
+- Custom training labs in isolated sandboxes.
+- Community challenges and CTF tasks.
+- Courses and learning paths.
+- Instructor-created assignments.
+- Ratings and reviews.
+- Moderation and content validation.
+- Versioning and rollback.
+- Attribution and creator profiles.
+- Rewards based on verified usage and quality, with anti-farming protections.
+
+======================================================================
+17. TOURNAMENTS AND LIVE EVENTS
+======================================================================
+
+Competition types:
+- Capture the Flag.
+- Networking design and troubleshooting.
+- Red Team vs Blue Team.
+- Digital forensics.
+- SOC incident response.
+- Web security labs.
+- Linux administration.
+- Team-based global investigations.
+
+Event features:
+- Registration and brackets.
+- Solo and team formats.
+- Match scheduling.
+- Spectator mode.
+- Replay and analysis.
+- Verified results.
+- Seasonal rankings.
+- Fair-play review and appeals.
+- University/community events.
+
+======================================================================
+18. USER EXPERIENCE AND ACCESSIBILITY
+======================================================================
+
+- Clear beginner onboarding.
+- Tutorials that can be replayed.
+- Contextual help and searchable glossary.
+- Keyboard remapping and controller support if appropriate.
+- Scalable UI and readable fonts.
+- Color-blind-aware status indicators.
+- Subtitles and dialogue history.
+- Adjustable animation and screen effects.
+- Low-bandwidth mode.
+- Save and reconnect support.
+- Clear error messages.
+- Localization architecture, English first with future language support.
+
+======================================================================
+19. SECURITY, PRIVACY AND MODERATION
+======================================================================
+
+- Secure password handling and session management.
+- Rate limiting and abuse prevention.
+- Server-authoritative state.
+- Input validation and output encoding.
+- Database access controls.
+- Encryption in transit and appropriate encryption at rest.
+- Audit logs for high-value actions.
+- Backups and disaster recovery.
+- Account recovery and multi-factor authentication where supported.
+- Anti-cheat telemetry and review process.
+- Chat filters, reporting, blocking and moderation tools.
+- Privacy controls for profile, certificates, portfolio and recruiter visibility.
+- Data retention and account deletion policy.
+- Safe handling of user-generated labs and files.
+- Isolated simulation infrastructure with strict resource limits.
+- No access from the simulation environment to host infrastructure or unauthorized external targets.
+
+======================================================================
+20. TECHNICAL ARCHITECTURE — PROPOSED
+======================================================================
+
+The final stack must be chosen after confirming team capability, budget, target platforms and concurrency goals.
+
+Potential architecture:
+- 2D game client: Godot is a strong candidate, but not yet a locked decision.
+- Backend API: separate service for accounts, profiles, progression, missions and economy.
+- Realtime multiplayer: authoritative dedicated game servers.
+- Database: relational database for durable records; cache/queue where justified.
+- Simulation services: isolated Linux/network simulation workers.
+- Content delivery: versioned assets and downloadable content.
+- Observability: logs, metrics, traces, error reporting and admin dashboards.
+- CI/CD: automated builds, tests, migrations and staged deployments.
+
+Architectural boundaries:
+1. Game client renders the world and collects player input.
+2. Game backend owns identity, progression, rewards, contracts and profiles.
+3. Realtime server validates movement and multiplayer state.
+4. Linux simulation service owns virtual filesystem and shell state.
+5. Network simulation engine owns topologies, devices, packets and routing.
+6. Cybersecurity lab service owns fictional targets and lab state.
+7. Assessment service validates practical tasks and credentials.
+8. Economy ledger records every currency movement.
+9. Moderation/admin tools manage reports, disputes and enforcement.
+
+All services should have explicit APIs, permissions, logging, resource limits and test coverage. Avoid a monolith that mixes game rendering, command execution, rewards and networking simulation.
+
+======================================================================
+21. DATA MODEL — CORE ENTITIES
+======================================================================
+
+Proposed entities to refine during detailed design:
+- UserAccount
+- PlayerProfile
+- Character
+- PlayerProgress
+- Skill
+- SkillAssessment
+- Certificate
+- CertificateVerification
+- Mission
+- MissionVersion
+- MissionAttempt
+- NPC
+- DialogueState
+- VirtualComputer
+- VirtualFilesystemEntry
+- VirtualProcess
+- VirtualService
+- NetworkTopology
+- NetworkDevice
+- NetworkInterface
+- NetworkCable
+- DeviceConfiguration
+- PacketEvent
+- LabEnvironment
+- LabTarget
+- EvidenceArtifact
+- SecurityFinding
+- ProfessionalReport
+- Organization
+- OrganizationMember
+- OrganizationRole
+- FriendRelationship
+- Party
+- ChatMessage
+- Match
+- Tournament
+- JobContract
+- ContractSubmission
+- ContractReview
+- Dispute
+- Wallet
+- LedgerTransaction
+- MarketplaceListing
+- InventoryItem
+- Achievement
+- ReputationEvent
+- Endorsement
+- UserGeneratedLab
+- ModerationReport
+- AuditEvent
+
+Important data rules:
+- Use stable IDs and versioned records.
+- Keep an immutable or append-only financial ledger.
+- Record why a reward was granted.
+- Store assessment version and rubric.
+- Store certificate status and verification history.
+- Use referential integrity and appropriate access controls.
+- Do not store real passwords or sensitive personal information in game labs.
+
+======================================================================
+22. ADMIN AND OPERATIONS DASHBOARD
+======================================================================
+
+- Player account and moderation management.
+- Mission and content publishing.
+- Lab template management.
+- Device model and command capability management.
+- Tournament configuration.
+- Contract dispute review.
+- Economy monitoring and transaction investigation.
+- Certificate issuance/revocation review.
+- Abuse and anti-cheat review.
+- Server health and simulation capacity.
+- Player support and audit history.
+- Feature flags and staged rollouts.
+
+======================================================================
+23. QUALITY AND ACCEPTANCE REQUIREMENTS
+======================================================================
+
+Every feature must have acceptance criteria and automated tests where possible.
+
+Examples:
+- A Linux command modifies the virtual filesystem and persists after logout.
+- An invalid Linux command returns a meaningful error.
+- A router interface configured with an IP and enabled state becomes operational when link conditions are met.
+- A switch learns MAC addresses from simulated frames.
+- A VLAN prevents ordinary Layer 2 forwarding between isolated VLANs.
+- A router forwards a packet only when a valid route and next hop exist.
+- DHCP allocates addresses according to the configured pool.
+- DNS resolves records configured in the simulated DNS service.
+- Packet Inspector displays headers derived from the simulated packet.
+- A mission reward is granted only after server-side validation.
+- A certificate is issued only after the required practical assessment passes.
+- A contract payout follows the contract review and escrow rules.
+- A player cannot alter their own wallet balance by modifying client data.
+- A player cannot use a lab to reach unauthorized external systems.
+- Reconnect restores valid multiplayer state without duplicating rewards.
+- User-generated labs cannot escape their sandbox or exhaust shared resources.
+
+Non-functional requirements:
+- Responsive controls and clear feedback.
+- Scalable server architecture based on measured concurrency.
+- Recoverable persistence and backups.
+- Security testing and abuse monitoring.
+- Performance budgets for target hardware.
+- Accessibility and localization support.
+- Observability and operational runbooks.
+
+======================================================================
+24. PROPOSED 12-MONTH ROADMAP
+======================================================================
+
+Month 1 — Product foundation
+- Lock target platform, engine and scope.
+- Create architecture and design documents.
+- 2D movement, basic world, interactions and save/load.
+- Establish CI, version control and coding standards.
+
+Month 2 — Virtual workstation
+- Desktop, terminal, virtual filesystem and file manager.
+- Core Linux commands and persistent state.
+- Beginner learning flow and tests.
+
+Month 3 — Networking foundations
+- Topology editor prototype.
+- Device/interface/cable models.
+- IPv4 addressing, subnetting, ARP and basic switching.
+- Basic packet visualization.
+
+Month 4 — Routing and services
+- Router and switch CLI foundations.
+- VLANs, static routing and DHCP/DNS simulation.
+- Network troubleshooting missions.
+
+Month 5 — Story and labs
+- Campaign chapter framework.
+- Fictional web services and controlled security labs.
+- Evidence collection and report workflow.
+
+Month 6 — Multiplayer foundation
+- Accounts, profiles, authoritative movement and chat.
+- Parties, friends and instanced missions.
+- Security and load testing of multiplayer foundations.
+
+Month 7 — Red/Blue and SOC
+- Match engine, alerts, logs, firewall rules and incident response.
+- Cooperative missions and deterministic scoring.
+
+Month 8 — Career systems
+- Practical assessments, game-issued certificates and portfolio.
+- Job marketplace prototype, reviews and contract ledger.
+
+Month 9 — Organizations and economy
+- Guilds, roles, HQs and recruitment.
+- Cyber Credits ledger and cosmetic marketplace.
+- Economy balancing and fraud controls.
+
+Month 10 — Advanced learning
+- Forensics, advanced networking and cloud security.
+- More mission content and player-created lab prototype.
+
+Month 11 — Competition and live world
+- Tournaments, seasons, dynamic events and replay prototype.
+- Moderation tools, anti-cheat and community systems.
+
+Month 12 — Beta and release readiness
+- Feature freeze and content polish.
+- Performance, security, recovery and load testing.
+- Closed beta, feedback and prioritized fixes.
+- Release only when core quality and operational requirements are met.
+
+This roadmap is a target for a scoped first release. Advanced AI, full Packet Tracer-style feature parity, a large seamless city, player-generated content at scale and a complete professional marketplace may require later releases and additional staffing.
+
+======================================================================
+25. RECOMMENDED RELEASE STRATEGY
+======================================================================
+
+Release 1 — Playable Foundation
+- 2D world and story introduction.
+- Virtual Linux workstation.
+- Linux fundamentals.
+- Networking basics and topology editor.
+- A small set of practical missions.
+
+Release 2 — Connected World
+- Multiplayer, friends, chat and parties.
+- Expanded network simulator.
+- Virtual companies and security labs.
+- Cooperative campaign.
+
+Release 3 — Cybersecurity Careers
+- Red Team and Blue Team.
+- SOC and forensics.
+- Practical assessments and game-issued credentials.
+- Job contracts and portfolio.
+
+Release 4 — Competitive Universe
+- Organizations, tournaments and seasonal events.
+- Economy and cosmetic marketplace.
+- Spectator and replay features.
+
+Release 5 — Community and Advanced Simulation
+- Player-created labs and courses.
+- Advanced networking and cloud security.
+- AI mentor and dynamic world events.
+- Expanded career ecosystem.
+
+======================================================================
+26. OPEN DECISIONS — MUST BE CONFIRMED BEFORE IMPLEMENTATION
+======================================================================
+
+Do not silently assume these:
+- Development team size and experience.
+- Budget and hosting capacity.
+- Target platforms: PC only, PC + web, or PC + web + mobile.
+- Game engine and backend technology.
+- Initial concurrency target and regions.
+- Art direction: pixel art, vector 2D or another style.
+- Whether the networking engine is built in-house or integrated with an existing simulator.
+- Exact Cisco-style command/device scope for the first release.
+- Whether the virtual Linux environment is a custom simulator or a tightly isolated virtualized environment.
+- Data retention, privacy and moderation policies.
+- Release scope and what is explicitly deferred.
+
+======================================================================
+27. FINAL PRODUCT DEFINITION
+======================================================================
+
+HACKER ROOT is not merely a hacking-themed RPG. It is a practical cybersecurity learning universe where players can:
+
+- Learn Linux and use a virtual Kali-style workstation.
+- Learn the TCP/IP and OSI models.
+- Build networks using routers, switches, servers, firewalls and endpoints.
+- Configure Cisco-style devices through GUI and CLI.
+- Inspect packets and troubleshoot real simulated network behavior.
+- Study web security, system security, forensics, SOC operations and incident response.
+- Complete story campaigns and dynamic missions.
+- Collaborate and compete online.
+- Join organizations and lead teams.
+- Earn game-issued practical credentials.
+- Complete fictional online jobs and contracts.
+- Earn and spend Cyber Credits.
+- Build a verified portfolio and reputation.
+- Teach others and create controlled training labs.
+- Participate in global events and tournaments.
+- Build a long-term legacy based on demonstrated skill and trustworthy conduct.
+
+The defining quality bar:
+A player should not merely be told that they know networking, Linux or cybersecurity. They should be able to demonstrate those skills inside a safe, realistic, testable simulation.
+
+END OF MASTER SPECIFICATION

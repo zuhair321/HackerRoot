@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HACKER ROOT — Workstation</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div id="login" class="login">
+    <div class="login-bg" aria-hidden="true"></div>
+    <form id="login-form" class="login-card">
+      <div class="mark" aria-hidden="true"></div>
+      <p class="eyebrow">Virtual workstation</p>
+      <h1>HACKER ROOT</h1>
+      <p class="lede">Kali session for the Days 1–5 campaign. Commands stay inside the simulation. Progress saves locally on this computer.</p>
+      <label>Identity
+        <input id="login-user" value="player" autocomplete="username" readonly>
+      </label>
+      <div class="login-actions">
+        <button type="submit">Continue campaign</button>
+        <button id="new-campaign" class="secondary" type="button">New campaign</button>
+      </div>
+      <p id="login-error" class="login-error" role="alert"></p>
+    </form>
+  </div>
+
+  <div id="boot-overlay" class="boot-overlay">
+    <div class="boot-card">
+      <div class="boot-mark" aria-hidden="true"></div>
+      <h1>HACKER ROOT</h1>
+      <p class="boot-led">Simulated cybersecurity campaign</p>
+      <pre id="boot-screen" class="boot-screen"></pre>
+    </div>
+  </div>
+
+  <div id="desktop" class="desktop" hidden>
+    <div class="wallpaper" aria-hidden="true">
+      <svg class="dragon" viewBox="0 0 220 160">
+        <path d="M30 110c20-40 40-70 78-78 18-4 28 8 24 22-6 4-16 2-22 8 18-6 40 2 48 20 6 14-2 24-14 28 10 2 16 12 12 22-8 18-36 22-58 14-10 16-30 22-48 12 8-10 10-22 4-32-16 6-34 2-44-10 6 2 14-4 20-6z"/>
+        <path d="M108 48c8 6 10 16 6 24M146 70c10 2 18 10 16 18"/>
+      </svg>
+    </div>
+    <header class="panel">
+      <button id="activities" class="activities" type="button">Activities</button>
+      <div id="window-pills" class="pills"></div>
+      <div class="panel-right">
+        <button id="net-chip" class="chip" type="button" title="Network">eth0</button>
+        <span id="clock" class="clock">--:--</span>
+        <span id="save-status" class="save-status">Local campaign save</span>
+        <span id="who" class="who">player</span>
+      </div>
+    </header>
+    <nav id="launcher" class="launcher" hidden>
+      <button type="button" data-app="terminal">Terminal</button>
+      <button type="button" data-app="files">Files</button>
+      <button type="button" data-app="editor">Editor</button>
+      <button type="button" data-app="monitor">Monitor</button>
+      <button type="button" data-app="topology">Topology</button>
+      <button type="button" data-app="mission">Mission</button>
+      <button type="button" data-app="packets">Packets</button>
+    </nav>
+    <div id="net-pop" class="net-pop" hidden></div>
+    <div id="icons" class="icons"></div>
+    <div id="windows" class="windows"></div>
+  </div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
