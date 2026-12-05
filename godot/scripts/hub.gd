@@ -196,6 +196,8 @@ func _build_world() -> void:
 	_build_mission_marker()
 	_build_trees_and_bushes()
 	_build_foliage()
+	_build_side_network_nodes()
+	_build_side_signage()
 
 func _build_ground_and_paths() -> void:
 	var concrete := _world_material(Color("#b7c4d8"), 0.30)
@@ -203,15 +205,16 @@ func _build_ground_and_paths() -> void:
 	concrete.roughness_texture = load("res://assets/textures/wet_pavers_roughness.png") as Texture2D
 	concrete.normal_texture = load("res://assets/textures/wet_pavers_normal.png") as Texture2D
 	concrete.normal_enabled = true
-	concrete.normal_scale = 0.28
-	concrete.albedo_color = Color("#e6efff")
-	concrete.metallic = 0.38
+	concrete.normal_scale = 0.36
+	concrete.albedo_color = Color.WHITE
+	concrete.metallic = 0.48
+	concrete.roughness = 0.20
 	concrete.emission_enabled = true
-	concrete.emission = Color("#697fae")
-	concrete.emission_energy_multiplier = 1.25
+	concrete.emission = Color("#748fc4")
+	concrete.emission_energy_multiplier = 1.55
 	concrete.uv1_triplanar = true
 	concrete.uv1_world_triplanar = true
-	concrete.uv1_scale = Vector3(0.16, 0.16, 0.16)
+	concrete.uv1_scale = Vector3(0.27, 0.27, 0.27)
 
 	var floor := _world_box(self, "PlazaFloor", Vector3(0, -0.08, -8), Vector3(130, 0.16, 120), Color.WHITE)
 	floor.material_override = concrete
@@ -225,7 +228,8 @@ func _build_ground_and_paths() -> void:
 	floor_col.add_child(cshape)
 	add_child(floor_col)
 
-	var joint := _world_material(Color("#0a0e1c"), 0.85)
+	var joint := _world_material(Color("#131f35"), 0.72, Color("#08162b"))
+	joint.emission_energy_multiplier = 0.48
 	for i in range(-6, 7):
 		var jx := float(i) * 10.0
 		if jx == 0:
@@ -238,6 +242,14 @@ func _build_ground_and_paths() -> void:
 	grating.metallic_specular = 0.80
 	for side in [-1.0, 1.0]:
 		_box("GratingEdge", Vector3(side * 5.6, 0.025, 0), Vector3(0.30, 0.04, 124), grating, false, false)
+
+	# A visible four-metre paver grid makes the walkable plaza read as wet stone tile.
+	var paver_seam := _world_material(Color("#202e45"),0.76,Color("#0e1a2e"))
+	paver_seam.emission_energy_multiplier = 0.42
+	for x in range(-20,21,2):
+		_box("PaverJointX",Vector3(float(x),0.009,-8.0),Vector3(0.018,0.012,52.0),paver_seam,false,false)
+	for z in range(-32,17,2):
+		_box("PaverJointZ",Vector3(0.0,0.009,float(z)),Vector3(40.0,0.012,0.018),paver_seam,false,false)
 
 	var floor_neon := _glow_mat(CYAN, 1.4)
 	for i in range(-4, 5):
@@ -280,13 +292,13 @@ func _build_ground_and_paths() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7331
 	var i := 0
-	while i < 18:
+	while i < 24:
 		var px := rng.randf_range(-5.0, 5.0)
 		var pz := rng.randf_range(-22.0, 13.0)
 		if absf(px) < 1.1 and pz > 2.0:
 			continue
 		var pz_vec := Vector3(px, 0.018, pz)
-		var sz := Vector3(rng.randf_range(0.9, 2.3), 0.018, rng.randf_range(0.4, 1.35))
+		var sz := Vector3(rng.randf_range(1.2, 2.8), 0.018, rng.randf_range(0.55, 1.65))
 		var pd := MeshInstance3D.new()
 		pd.name = "RainPuddle"
 		var puddle_mesh := PlaneMesh.new()
@@ -296,7 +308,7 @@ func _build_ground_and_paths() -> void:
 		pd.material_override = puddle
 		add_child(pd)
 		pd.rotation.y = rng.randf_range(0, TAU)
-		var shine_size := Vector3(sz.x * rng.randf_range(0.45, 0.85), 0.006, sz.z * 0.30)
+		var shine_size := Vector3(sz.x * rng.randf_range(0.58, 0.92), 0.006, sz.z * 0.42)
 		var shine := MeshInstance3D.new()
 		shine.name = "NeonPuddleReflection"
 		var shine_mesh := PlaneMesh.new()
@@ -678,6 +690,52 @@ func _build_foliage() -> void:
 				var lump_size := Vector3(0.92,0.66,0.75) if site_index % 2 == 0 else Vector3(0.72,0.56,0.68)
 				var blossom_color := Color("#d747a9") if site_index % 3 else Color("#ed5bb8")
 				_add_foliage_lump(planter,"CherryBlossomCanopy",blossom_sites[site_index],lump_size,blossom_color)
+
+func _build_side_network_nodes() -> void:
+	# Give both sides of the central path distinct cyber-academy hardware landmarks.
+	for side in [-1.0,1.0]:
+		var inward_yaw: float = -side * 90.0
+		var large_console_name := "EastAccessTerminal" if side > 0.0 else "WestAccessTerminal"
+		_spawn_kit_model(self,KIT_PLATFORMS+"Computer_Large.gltf",large_console_name,Vector3(side*12.0,2.05,-4.0),Vector3(0,inward_yaw,0),Vector3.ONE*0.86)
+		var compact_console_name := "EastNetworkMonitor" if side > 0.0 else "WestNetworkMonitor"
+		_spawn_kit_model(self,KIT_PLATFORMS+"Computer.gltf",compact_console_name,Vector3(side*12.0,2.05,12.0),Vector3(0,inward_yaw,0),Vector3.ONE*1.15)
+		for row in range(2):
+			var z := 1.5-float(row)*9.0
+			var planter := Node3D.new()
+			planter.name = "SideGarden_%s_%d" % ["East" if side > 0.0 else "West",row]
+			planter.position = Vector3(side*8.8,0.0,z)
+			add_child(planter)
+			_world_box(planter,"GardenRaisedBed",Vector3.ZERO,Vector3(3.5,0.64,2.05),Color("#2a3b52"),true)
+			_world_box(planter,"GardenLightRail",Vector3(0,0.34,1.04),Vector3(3.2,0.055,0.045),TEAL,false,true)
+			for bush in range(4):
+				var bx := -1.1+float(bush)*0.72
+				var leaf := Color("#d34eae") if (row+bush+int(side)) % 3 == 0 else Color("#42a68f")
+				_add_foliage_lump(planter,"GardenCanopy",Vector3(bx,0.96,0.0),Vector3(0.54,0.42,0.5),leaf)
+			if row == 0:
+				_world_box(planter,"GardenServicePanel",Vector3(side*1.25,1.0,-0.82),Vector3(0.34,0.8,0.12),Color("#18283b"))
+				_world_box(planter,"GardenServicePanelGlow",Vector3(side*1.25,1.15,-0.89),Vector3(0.19,0.08,0.03),Color("#59e9ff"),false,true)
+
+func _build_side_signage() -> void:
+	var boards := [
+		{"side":-1.0,"name":"WestNetworkPylon","title":"NET ACCESS\nNODE 01","sub":"CONNECTED / LIVE","color":Color("#55eaff")},
+		{"side":1.0,"name":"EastTrainingPylon","title":"TRAINING\nZONE 01","sub":"SIMULATION READY","color":Color("#f16de5")}
+	]
+	for board_data in boards:
+		var side: float = board_data.side
+		var tint: Color = board_data.color
+		var pylon := Node3D.new()
+		pylon.name = board_data.name
+		pylon.position = Vector3(side*8.8,0.0,-1.5)
+		add_child(pylon)
+		_world_box(pylon,"PylonFoot",Vector3(0,0.18,0),Vector3(1.72,0.36,0.82),Color("#202e45"),true)
+		_world_box(pylon,"PylonScreenFrame",Vector3(0,1.98,0),Vector3(1.52,3.18,0.28),Color("#101a2c"))
+		_world_box(pylon,"PylonScreenFace",Vector3(0,1.98,0.155),Vector3(1.27,2.88,0.045),Color("#12253b"),false,true)
+		_world_box(pylon,"PylonEdgeLight",Vector3(-0.68,1.98,0.19),Vector3(0.035,2.92,0.025),tint,false,true)
+		_world_box(pylon,"PylonTopLight",Vector3(0,3.56,0.19),Vector3(1.22,0.045,0.025),tint,false,true)
+		_add_3d_sign(pylon,Vector3(0,2.18,0.20),board_data.title,tint,0.13)
+		_add_3d_sign(pylon,Vector3(0,1.56,0.20),board_data.sub,Color("#b4cce5"),0.085)
+		for led in range(3):
+			_world_box(pylon,"PylonStatusLED",Vector3(-0.34+float(led)*0.34,0.54,0.44),Vector3(0.18,0.055,0.025),tint,false,true)
 
 func _add_foliage_lump(parent: Node3D, node_name: String, pos: Vector3, size: Vector3, color: Color) -> MeshInstance3D:
 	var mesh := SphereMesh.new()

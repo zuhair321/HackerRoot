@@ -78,11 +78,21 @@ func _process(delta: float) -> void:
 	var aim_point := focus_point + forward * look_ahead + Vector3(0, 0.48, 0)
 	look_at(aim_point, Vector3.UP)
 
-func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and is_instance_valid(target) and bool(target.get("active")):
+func _input(event: InputEvent) -> void:
+	if not is_instance_valid(target) or not bool(target.get("active")):
+		return
+	# Read motion before HUD Controls can mark it handled; captured mouse motion
+	# is what drives the third-person camera in normal gameplay.
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		yaw -= event.relative.x * mouse_sensitivity
 		pitch = clampf(pitch - event.relative.y * mouse_sensitivity, 0.14, 0.67)
 	elif event is InputEventMouseButton and event.pressed:
+		# Re-capture after the OS releases the pointer (for example after alt-tab).
+		# Consume this click so it does not accidentally activate a HUD control.
+		if event.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			get_viewport().set_input_as_handled()
+			return
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			fov_goal = clampf(fov_goal - 1.0, min_fov, max_fov)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
