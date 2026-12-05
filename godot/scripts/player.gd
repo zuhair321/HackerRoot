@@ -134,7 +134,19 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector3.ZERO
 		return
 	var raw := Input.get_vector("move_left","move_right","move_forward","move_back")
-	var direction := Vector3(raw.x,0.0,raw.y).normalized()
+	var direction := Vector3.ZERO
+	if raw.length_squared() > 0.001:
+		var camera := get_viewport().get_camera_3d()
+		if is_instance_valid(camera):
+			var camera_forward := -camera.global_basis.z
+			var camera_right := camera.global_basis.x
+			camera_forward.y = 0.0
+			camera_right.y = 0.0
+			camera_forward = camera_forward.normalized()
+			camera_right = camera_right.normalized()
+			direction = (camera_right * raw.x - camera_forward * raw.y).normalized()
+		else:
+			direction = Vector3(raw.x,0.0,raw.y).normalized()
 	var speed := RUN_SPEED if Input.is_key_pressed(KEY_SHIFT) else WALK_SPEED
 	velocity.x = direction.x * speed
 	velocity.z = direction.z * speed

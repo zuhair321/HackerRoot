@@ -568,6 +568,9 @@ func _cyber_steel_material(tint: Color, accent: Color) -> StandardMaterial3D:
 	material.emission_enabled = true
 	material.emission = accent.darkened(0.25)
 	material.emission_energy_multiplier = 0.38
+	# Repeating UVs keep the brushed pattern at a readable scale without the
+	# extra shader cost of triplanar projection on every small prop.
+	material.uv1_scale = Vector3(3.0,3.0,1.0)
 	return material
 
 func _facade_material(tint: Color, scale: float) -> StandardMaterial3D:
@@ -910,6 +913,14 @@ func _world_box(parent: Node3D, node_name: String, pos: Vector3, size: Vector3, 
 	instance.mesh = mesh
 	instance.position = pos
 	var material := _world_material(color, 0.34 if emissive else 0.72, color if emissive else Color.BLACK)
+	if not emissive and color.a >= 0.99:
+		var surface_name := node_name.to_lower()
+		if surface_name.contains("platform") or surface_name.contains("foundation") or surface_name.contains("step") or surface_name.contains("raisedbed") or surface_name == "plazafloor":
+			material = _paver_material(color.lightened(0.32),0.34)
+		elif surface_name.contains("wall") or surface_name.contains("facade") or surface_name.contains("main floor") or surface_name.contains("upper floor"):
+			material = _facade_material(color.lightened(0.30),0.16)
+		else:
+			material = _cyber_steel_material(color.lightened(0.42),Color("#316783"))
 	instance.material_override = material
 	parent.add_child(instance)
 	if collision:
