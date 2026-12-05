@@ -1,5 +1,7 @@
 extends Node3D
 
+const KALI_VM_SCRIPT := preload("res://scripts/workstation/kali_vm_controller.gd")
+
 const SAVE_PATH := "user://hacker_root_save.json"
 const CYAN := Color("#41eaff")
 const MAGENTA := Color("#f24cd8")
@@ -165,13 +167,30 @@ var packet_events: Array[Dictionary] = []
 var current_app := "mission"
 var terminal_output: RichTextLabel
 var terminal_input: LineEdit
+var terminal_prompt_label: RichTextLabel
+var terminal_title_label: Label
+var kali_vm: Node
+var kali_vm_status: Label
+var kali_vm_progress: Label
+var kali_vm_screen: TextureRect
+var kali_vm_download_button: Button
+var kali_vm_boot_button: Button
+var kali_vm_stop_button: Button
 var terminal_lines: Array[String] = []
 var terminal_history: Array[String] = []
 var history_cursor := 0
 var files: Dictionary = {}
+var terminal_cwd := ""
+var terminal_previous_cwd := ""
 var save_exists := false
 
 func _ready() -> void:
+	kali_vm = KALI_VM_SCRIPT.new()
+	add_child(kali_vm)
+	kali_vm.status_changed.connect(_on_kali_vm_status)
+	kali_vm.download_progress.connect(_on_kali_vm_download_progress)
+	kali_vm.framebuffer_changed.connect(_on_kali_vm_framebuffer)
+	kali_vm.vm_state_changed.connect(_refresh_kali_vm_controls)
 	world_camera = $Camera3D
 	player = CyberCharacter.new()
 	player.name = "Player"
@@ -181,11 +200,13 @@ func _ready() -> void:
 	_batch_static_boxes_under(self)
 	_build_interface()
 	_load_save()
+	_ensure_virtual_home()
 	_show_title()
 	_init_audio()
 
 func _build_world() -> void:
 	_build_ground_and_paths()
+	_build_perimeter_wall()
 	_build_landmark_home(Vector3(0, 0, -10), CYAN, "HACKER ROOT")
 	_build_landmark_server(Vector3(0, 0, -30), CYAN)
 	_build_city_wings()
@@ -199,19 +220,89 @@ func _build_world() -> void:
 	_build_side_network_nodes()
 	_build_side_signage()
 
+func _build_perimeter_wall() -> void:
+	# Circular skyline barrier around the full playable plaza. Keep it open at
+	# the top so the city sky and distant towers remain visible.
+	var wall_root := Node3D.new()
+	wall_root.name = "TexturedPerimeterWall"
+	wall_root.position = Vector3(0.0,0.0,-8.0)
+	add_child(wall_root)
+	var radius := 46.0
+	var wall_height := 10.5
+	var wall_mesh := CylinderMesh.new()
+	wall_mesh.top_radius = radius
+	wall_mesh.bottom_radius = radius
+	wall_mesh.height = wall_height
+	wall_mesh.radial_segments = 96
+	wall_mesh.cap_top = false
+	wall_mesh.cap_bottom = false
+	var wall := MeshInstance3D.new()
+	wall.name = "CircularFacade"
+	wall.mesh = wall_mesh
+	wall.position.y = wall_height * 0.5
+	var wall_material := _facade_material(Color("#8ea7c8"),0.12)
+	wall_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	wall_material.emission_enabled = true
+	wall_material.emission = Color("#263e61")
+	wall_material.emission_energy_multiplier = 0.38
+	wall.material_override = wall_material
+	wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	wall_root.add_child(wall)
+	for band_y in [0.24,3.4,6.8,10.1]:
+		var band_mesh := CylinderMesh.new()
+		band_mesh.top_radius = radius + 0.10
+		band_mesh.bottom_radius = radius + 0.10
+		band_mesh.height = 0.10 if band_y < 9.0 else 0.16
+		band_mesh.radial_segments = 96
+		band_mesh.cap_top = false
+		band_mesh.cap_bottom = false
+		var band := MeshInstance3D.new()
+		band.name = "PerimeterArmorBand"
+		band.mesh = band_mesh
+		band.position.y = band_y
+		band.material_override = _cyber_steel_material(Color("#a8c0d9"),Color("#16435a"))
+		band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		wall_root.add_child(band)
+	var accent_mesh := CylinderMesh.new()
+	accent_mesh.top_radius = radius + 0.19
+	accent_mesh.bottom_radius = radius + 0.19
+	accent_mesh.height = 0.055
+	accent_mesh.radial_segments = 96
+	accent_mesh.cap_top = false
+	accent_mesh.cap_bottom = false
+	var accent_ring := MeshInstance3D.new()
+	accent_ring.name = "PerimeterNeonRing"
+	accent_ring.mesh = accent_mesh
+	accent_ring.position.y = 8.8
+	accent_ring.material_override = _glow_mat(Color("#39dff5"),1.25)
+	accent_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	wall_root.add_child(accent_ring)
+	for index in range(48):
+		var angle := TAU * float(index) / 48.0
+		var support := MeshInstance3D.new()
+		var support_mesh := BoxMesh.new()
+		support_mesh.size = Vector3(0.38,wall_height,0.62)
+		support.name = "PerimeterWallPier"
+		support.mesh = support_mesh
+		support.position = Vector3(sin(angle)*(radius+0.04),wall_height*0.5,cos(angle)*(radius+0.04))
+		support.rotation.y = angle
+		support.material_override = _cyber_steel_material(Color("#a9bfd4"),Color("#173d52"))
+		support.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		wall_root.add_child(support)
+
 func _build_ground_and_paths() -> void:
 	var concrete := _world_material(Color("#b7c4d8"), 0.30)
-	concrete.albedo_texture = load("res://assets/textures/wet_pavers_albedo.png") as Texture2D
-	concrete.roughness_texture = load("res://assets/textures/wet_pavers_roughness.png") as Texture2D
-	concrete.normal_texture = load("res://assets/textures/wet_pavers_normal.png") as Texture2D
+	concrete.albedo_texture = load("res://assets/textures/wet_granite_albedo.png") as Texture2D
+	concrete.roughness_texture = load("res://assets/textures/wet_granite_roughness.png") as Texture2D
+	concrete.normal_texture = load("res://assets/textures/wet_granite_normal.png") as Texture2D
 	concrete.normal_enabled = true
-	concrete.normal_scale = 0.36
+	concrete.normal_scale = 0.52
 	concrete.albedo_color = Color.WHITE
-	concrete.metallic = 0.48
-	concrete.roughness = 0.20
+	concrete.metallic = 0.06
+	concrete.roughness = 0.32
 	concrete.emission_enabled = true
-	concrete.emission = Color("#748fc4")
-	concrete.emission_energy_multiplier = 1.55
+	concrete.emission = Color("#26364c")
+	concrete.emission_energy_multiplier = 0.22
 	concrete.uv1_triplanar = true
 	concrete.uv1_world_triplanar = true
 	concrete.uv1_scale = Vector3(0.27, 0.27, 0.27)
@@ -252,11 +343,10 @@ func _build_ground_and_paths() -> void:
 		_box("GratingEdge", Vector3(side * 5.6, 0.025, 0), Vector3(0.30, 0.04, 124), grating, false, false)
 
 	# A visible four-metre paver grid makes the walkable plaza read as wet stone tile.
-	var paver_seam := _world_material(Color("#202e45"),0.76,Color("#0e1a2e"))
-	paver_seam.emission_energy_multiplier = 0.42
-	for x in range(-20,21,2):
+	var paver_seam := _world_material(Color("#293746"),0.88)
+	for x in range(-16,17,8):
 		_box("PaverJointX",Vector3(float(x),0.009,-8.0),Vector3(0.018,0.012,52.0),paver_seam,false,false)
-	for z in range(-32,17,2):
+	for z in range(-32,17,8):
 		_box("PaverJointZ",Vector3(0.0,0.009,float(z)),Vector3(40.0,0.012,0.018),paver_seam,false,false)
 
 	var floor_neon := _glow_mat(CYAN, 1.4)
@@ -267,22 +357,16 @@ func _build_ground_and_paths() -> void:
 		for side in [-1.0, 1.0]:
 			_box("FloorNeon", Vector3(side * 4.6, 0.028, lz), Vector3(0.06, 0.03, 0.9), floor_neon, false, false)
 
-	var plinth := _world_material(Color("#121a30"), 0.68)
-	plinth.metallic = 0.15
-	plinth.metallic_specular = 0.55
-	plinth.albedo_texture = load("res://assets/textures/wet_pavers_albedo.png") as Texture2D
-	plinth.roughness_texture = load("res://assets/textures/wet_pavers_roughness.png") as Texture2D
-	plinth.normal_texture = load("res://assets/textures/wet_pavers_normal.png") as Texture2D
-	plinth.normal_enabled = true
-	plinth.normal_scale = 0.12
-	plinth.uv1_triplanar = true
-	plinth.uv1_world_triplanar = true
-	plinth.uv1_scale = Vector3(0.15, 0.15, 0.15)
+	var plinth := _facade_material(Color("#c5d8ee"),0.24)
+	plinth.normal_scale = 0.24
+	plinth.roughness = 0.58
+	var plinth_cap := _cyber_steel_material(Color("#afc6dc"),Color("#28647f"))
+	plinth_cap.uv1_scale = Vector3(2.0,2.0,1.0)
 
 	for cx in [-12.0, 12.0]:
 		for cz in [-12.0, -4.0, 4.0, 12.0]:
-			_box("ConcretePlinth", Vector3(cx, 1.0, cz), Vector3(2.2, 2.0, 2.2), plinth, true, false)
-			_box("PlinthCap", Vector3(cx, 2.0, cz), Vector3(2.4, 0.04, 2.4), _glow_mat(Color("#2a3a5e"), 0.3), false, false)
+			_box("TexturedHardwarePlinth", Vector3(cx, 1.0, cz), Vector3(2.2, 2.0, 2.2), plinth, true, false)
+			_box("TexturedPlinthCap", Vector3(cx, 2.0, cz), Vector3(2.4, 0.04, 2.4), plinth_cap, false, false)
 
 	var puddle_materials: Array[StandardMaterial3D] = []
 	for reflection_color in [Color("#28baff"), Color("#e94edb"), Color("#ffb766"), Color("#4df2d0")]:
@@ -554,20 +638,17 @@ func _screen_material(texture_path: String, tint: Color = Color.WHITE, pixel_art
 	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST if pixel_art else BaseMaterial3D.TEXTURE_FILTER_LINEAR
 	return material
 
-func _cyber_steel_material(tint: Color, accent: Color) -> StandardMaterial3D:
+func _cyber_steel_material(tint: Color, _accent: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_texture = load("res://assets/textures/cyber_steel_albedo.png") as Texture2D
 	material.albedo_color = tint
 	material.roughness_texture = load("res://assets/textures/cyber_steel_roughness.png") as Texture2D
 	material.normal_texture = load("res://assets/textures/cyber_steel_normal.png") as Texture2D
 	material.normal_enabled = true
-	material.normal_scale = 0.14
-	material.metallic = 0.48
-	material.roughness = 0.34
-	material.metallic_specular = 0.75
-	material.emission_enabled = true
-	material.emission = accent.darkened(0.25)
-	material.emission_energy_multiplier = 0.38
+	material.normal_scale = 0.18
+	material.metallic = 0.68
+	material.roughness = 0.46
+	material.metallic_specular = 0.52
 	# Repeating UVs keep the brushed pattern at a readable scale without the
 	# extra shader cost of triplanar projection on every small prop.
 	material.uv1_scale = Vector3(3.0,3.0,1.0)
@@ -575,11 +656,13 @@ func _cyber_steel_material(tint: Color, accent: Color) -> StandardMaterial3D:
 
 func _facade_material(tint: Color, scale: float) -> StandardMaterial3D:
 	var material := _world_material(tint,0.62)
-	material.albedo_texture = load("res://assets/textures/academy_facade_albedo.png") as Texture2D
-	material.normal_texture = load("res://assets/textures/academy_facade_normal.png") as Texture2D
+	material.albedo_texture = load("res://assets/textures/cast_concrete_albedo.png") as Texture2D
+	material.normal_texture = load("res://assets/textures/cast_concrete_normal.png") as Texture2D
 	material.normal_enabled = true
-	material.normal_scale = 0.16
-	material.roughness_texture = load("res://assets/textures/academy_facade_roughness.png") as Texture2D
+	material.normal_scale = 0.28
+	material.roughness_texture = load("res://assets/textures/cast_concrete_roughness.png") as Texture2D
+	material.metallic = 0.02
+	material.roughness = 0.82
 	material.uv1_triplanar = true
 	material.uv1_world_triplanar = true
 	material.uv1_scale = Vector3.ONE * scale
@@ -587,11 +670,12 @@ func _facade_material(tint: Color, scale: float) -> StandardMaterial3D:
 
 func _paver_material(tint: Color, scale: float) -> StandardMaterial3D:
 	var material := _world_material(tint,0.78)
-	material.albedo_texture = load("res://assets/textures/wet_pavers_albedo.png") as Texture2D
-	material.normal_texture = load("res://assets/textures/wet_pavers_normal.png") as Texture2D
+	material.albedo_texture = load("res://assets/textures/wet_granite_albedo.png") as Texture2D
+	material.normal_texture = load("res://assets/textures/wet_granite_normal.png") as Texture2D
 	material.normal_enabled = true
-	material.normal_scale = 0.28
-	material.roughness_texture = load("res://assets/textures/wet_pavers_roughness.png") as Texture2D
+	material.normal_scale = 0.42
+	material.roughness_texture = load("res://assets/textures/wet_granite_roughness.png") as Texture2D
+	material.metallic = 0.04
 	material.uv1_triplanar = true
 	material.uv1_world_triplanar = true
 	material.uv1_scale = Vector3.ONE * scale
@@ -782,7 +866,7 @@ func _build_foliage() -> void:
 		_world_box(planter,"PlanterNeonTrim",Vector3(0,0.62,0.79),Vector3(3.15,0.06,0.045),CYAN,false,true)
 		for shrub in range(5):
 			var sx := -1.2 + float(shrub) * 0.6
-			var leaf_color := Color("#a63383") if side < 0.0 and shrub % 2 == 0 else Color("#286b69")
+			var leaf_color := Color("#426b55") if side < 0.0 and shrub % 2 == 0 else Color("#35664e")
 			_add_foliage_lump(planter,"ShrubCanopy",Vector3(sx,0.98,0),Vector3(0.68,0.50,0.60),leaf_color)
 			if side < 0.0 and shrub % 2 == 0:
 				_world_sphere(planter,"BlossomAccent",Vector3(sx,1.23,0.08),0.09,Color("#ff82d0"),true)
@@ -798,7 +882,7 @@ func _build_foliage() -> void:
 			]
 			for site_index in blossom_sites.size():
 				var lump_size := Vector3(0.92,0.66,0.75) if site_index % 2 == 0 else Vector3(0.72,0.56,0.68)
-				var blossom_color := Color("#d747a9") if site_index % 3 else Color("#ed5bb8")
+				var blossom_color := Color("#bd7890") if site_index % 3 else Color("#d69aae")
 				_add_foliage_lump(planter,"CherryBlossomCanopy",blossom_sites[site_index],lump_size,blossom_color)
 
 func _build_side_network_nodes() -> void:
@@ -820,7 +904,7 @@ func _build_side_network_nodes() -> void:
 			_world_box(planter,"GardenLightRail",Vector3(0,0.34,1.04),Vector3(3.2,0.055,0.045),TEAL,false,true)
 			for bush in range(4):
 				var bx := -1.1+float(bush)*0.72
-				var leaf := Color("#d34eae") if (row+bush+int(side)) % 3 == 0 else Color("#42a68f")
+				var leaf := Color("#6e8a5e") if (row+bush+int(side)) % 3 == 0 else Color("#47735c")
 				_add_foliage_lump(planter,"GardenCanopy",Vector3(bx,0.96,0.0),Vector3(0.54,0.42,0.5),leaf)
 			if row == 0:
 				var service_panel := _world_box(planter,"GardenServicePanel",Vector3(side*1.25,1.0,-0.82),Vector3(0.34,0.8,0.12),Color("#18283b"))
@@ -855,8 +939,8 @@ func _build_side_signage() -> void:
 
 func _add_foliage_lump(parent: Node3D, node_name: String, pos: Vector3, size: Vector3, color: Color) -> MeshInstance3D:
 	var mesh := SphereMesh.new()
-	mesh.radial_segments = 8
-	mesh.rings = 5
+	mesh.radial_segments = 14
+	mesh.rings = 9
 	var lump := MeshInstance3D.new()
 	lump.name = node_name
 	lump.mesh = mesh
@@ -1258,11 +1342,12 @@ func _build_desktop() -> void:
 	sidebar.add_theme_stylebox_override("panel", _panel_style(Color("#0c1a2a"), Color("#18374a")))
 	shell.add_child(sidebar)
 	var sidebox := _vbox(sidebar, 8)
-	_label(sidebox, "VIRTUAL DESKTOP", 15, Color("#53e2bf"))
-	_label(sidebox, "KALI // PLAYER SESSION", 11, Color("#7e9aae"))
-	for app in ["mission", "terminal", "files", "network", "packets"]:
-		var app_button := _button(sidebox, app.to_upper(), _show_app.bind(app))
-		app_button.custom_minimum_size.y = 44
+	_label(sidebox, "KALI LINUX", 18, Color("#55a8e8"))
+	_label(sidebox, "PLAYER WORKSTATION", 10, Color("#7e9aae"))
+	for app in ["desktop", "kali_vm", "mission", "terminal", "files", "browser", "editor", "network", "packets", "monitor", "settings"]:
+		var app_label: String = "KALI VM" if app == "kali_vm" else ("TRAINING SHELL" if app == "terminal" else app.to_upper())
+		var app_button := _button(sidebox, app_label, _show_app.bind(app))
+		app_button.custom_minimum_size.y = 38
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sidebox.add_child(spacer)
@@ -1282,7 +1367,20 @@ func _build_desktop() -> void:
 	app_column.name = "AppContent"
 	app_column.add_theme_constant_override("separation", 14)
 	content_margin.add_child(app_column)
-	_show_app("mission")
+	var desktop_bar := HBoxContainer.new()
+	desktop_bar.name = "DesktopBar"
+	desktop_bar.add_theme_constant_override("separation", 12)
+	app_column.add_child(desktop_bar)
+	_label(desktop_bar,"KALI  /  WORKSPACE 1",11,Color("#6aaee5"))
+	var bar_spacer := Control.new()
+	bar_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	desktop_bar.add_child(bar_spacer)
+	_label(desktop_bar,"eth0  192.168.1.10     ●  SESSION ACTIVE",10,Color("#82b79a"))
+	var app_divider := HSeparator.new()
+	app_divider.name = "DesktopDivider"
+	app_divider.add_theme_color_override("color",Color("#1d3548"))
+	app_column.add_child(app_divider)
+	_show_app("desktop")
 
 func _build_dialogue() -> void:
 	dialogue_panel = PanelContainer.new()
@@ -1352,13 +1450,147 @@ func _show_app(app: String) -> void:
 	if not is_instance_valid(column):
 		return
 	for child in column.get_children():
-		child.queue_free()
+		if child.name != "DesktopBar" and child.name != "DesktopDivider":
+			child.queue_free()
 	match app:
+		"desktop": _render_desktop(column)
+		"kali_vm": _render_kali_vm(column)
 		"mission": _render_mission(column)
 		"terminal": _render_terminal(column)
 		"files": _render_files(column)
+		"browser": _render_browser(column)
+		"editor": _render_editor(column)
 		"network": _render_network(column)
 		"packets": _render_packets(column)
+		"monitor": _render_system_monitor(column)
+		"settings": _render_settings(column)
+
+func _render_desktop(column: VBoxContainer) -> void:
+	_label(column, "KALI LINUX  /  XFCE WORKSPACE", 13, Color("#6aaee5"))
+	_label(column, "Welcome back, %s" % profile_name, 30, Color("#eef6fc"))
+	var intro := _label(column, "Your workstation includes the full Kali Linux virtual machine and lightweight training tools. Launch Kali to use its real desktop; the training apps remain available for the story missions.", 15, Color("#a9bfd0"))
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var section := HBoxContainer.new()
+	section.add_theme_constant_override("separation", 10)
+	column.add_child(section)
+	_label(section, "FAVORITES", 12, Color("#88a0b2"))
+	var divider := HSeparator.new()
+	divider.add_theme_color_override("color", Color("#1d3548"))
+	column.add_child(divider)
+	var launchers := GridContainer.new()
+	launchers.columns = 3
+	launchers.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	launchers.add_theme_constant_override("h_separation", 12)
+	launchers.add_theme_constant_override("v_separation", 12)
+	column.add_child(launchers)
+	var apps := [
+		["▧", "Full Kali Linux", "kali_vm", "Boot the isolated Kali virtual machine"],
+		["▣", "Training Shell", "terminal", "Story mission command simulator"],
+		["▤", "File Manager", "files", "Browse the virtual home folder"],
+		["◎", "Web Browser", "browser", "Open the local training portal"],
+		["✎", "Text Editor", "editor", "Edit saved training notes"],
+		["⌘", "Network", "network", "View the fictional lab network"],
+		["◉", "Packet Inspector", "packets", "Review simulated traffic"]
+	]
+	for app_data in apps:
+		var launch_button := Button.new()
+		launch_button.custom_minimum_size = Vector2(180, 106)
+		launch_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		launch_button.text = "%s\n%s\n%s" % [app_data[0], app_data[1], app_data[3]]
+		launch_button.add_theme_font_size_override("font_size", 14)
+		launch_button.add_theme_color_override("font_color", Color("#e0e9ef"))
+		launch_button.add_theme_color_override("font_hover_color", Color("#ffffff"))
+		launch_button.add_theme_stylebox_override("normal", _panel_style(Color("#111f30"), Color("#24415a")))
+		launch_button.add_theme_stylebox_override("hover", _panel_style(Color("#172c41"), Color("#4d9fe0")))
+		launch_button.pressed.connect(_show_app.bind(app_data[2]))
+		launchers.add_child(launch_button)
+	var footer := _label(column, "Places:  Home  ·  Desktop  ·  Documents  ·  Downloads     |     Session: %s@kali" % _terminal_user(), 12, Color("#8198aa"))
+	footer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+func _render_kali_vm(column: VBoxContainer) -> void:
+	_label(column, "KALI LINUX  /  PREBUILT VIRTUAL MACHINE", 13, Color("#6aaee5"))
+	_label(column, "Boot the full Kali desktop", 28, Color("#eef6fc"))
+	var intro := _label(column, "Download Kali’s ready-to-run QEMU image once, then boot it directly in this window—no OS installation step. It needs about 2 GB RAM, QEMU, and 7-Zip. Kali can reach only the fictional game lab, never the internet or your LAN.", 14, Color("#a9bfd0"))
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var screen_frame := PanelContainer.new()
+	screen_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	screen_frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	screen_frame.custom_minimum_size.y = 330
+	screen_frame.add_theme_stylebox_override("panel", _panel_style(Color("#050708"), Color("#273b47")))
+	column.add_child(screen_frame)
+	kali_vm_screen = TextureRect.new()
+	kali_vm_screen.name = "KaliVmFramebuffer"
+	kali_vm_screen.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	kali_vm_screen.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	kali_vm_screen.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	kali_vm_screen.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	kali_vm_screen.focus_mode = Control.FOCUS_ALL
+	kali_vm_screen.mouse_filter = Control.MOUSE_FILTER_STOP
+	var opaque_shader := Shader.new()
+	opaque_shader.code = "shader_type canvas_item; void fragment() { vec4 px = texture(TEXTURE, UV); COLOR = vec4(px.rgb, 1.0); }"
+	var opaque_material := ShaderMaterial.new()
+	opaque_material.shader = opaque_shader
+	kali_vm_screen.material = opaque_material
+	kali_vm_screen.gui_input.connect(_handle_kali_vm_input)
+	screen_frame.add_child(kali_vm_screen)
+	kali_vm_status = _label(column, "Checking QEMU and Kali image…", 13, Color("#a5bfce"))
+	kali_vm_progress = _label(column, "", 12, Color("#82b79a"))
+	var buttons := HFlowContainer.new()
+	buttons.add_theme_constant_override("h_separation", 10)
+	buttons.add_theme_constant_override("v_separation", 8)
+	column.add_child(buttons)
+	kali_vm_download_button = _button(buttons, "DOWNLOAD KALI VM  ·  3.9 GB", func(): kali_vm.download_kali_vm())
+	kali_vm_boot_button = _button(buttons, "BOOT KALI", func(): kali_vm.boot_kali())
+	kali_vm_stop_button = _button(buttons, "SHUT DOWN VM", func(): kali_vm.stop_vm())
+	_label(column, "Login: kali / kali. Kali lab: 10.77.0.60 Halden Academy (SSH/HTTP), 10.77.0.61 Archive Node (HTTP). Try `ping 10.77.0.1`, `nmap -sV 10.77.0.60`, or `curl http://10.77.0.60`. Click the display to send input.", 12, Color("#8198aa"))
+	_refresh_kali_vm_controls()
+
+func _refresh_kali_vm_controls(_running: bool = false) -> void:
+	if not is_instance_valid(kali_vm_download_button):
+		return
+	var qemu_ok: bool = kali_vm.qemu_available()
+	var extractor_ok: bool = kali_vm.extractor_available()
+	var vm_ready: bool = bool(kali_vm.has_vm_disk())
+	var busy := bool(kali_vm.is_downloading) or bool(kali_vm.is_verifying) or bool(kali_vm.is_extracting)
+	kali_vm_download_button.disabled = busy or vm_ready or not qemu_ok or not extractor_ok
+	kali_vm_download_button.text = "KALI VM READY" if vm_ready else ("UNPACKING KALI…" if kali_vm.is_extracting else ("VERIFYING IMAGE…" if kali_vm.is_verifying else ("DOWNLOADING IMAGE…" if kali_vm.is_downloading else "DOWNLOAD KALI VM  ·  3.9 GB")))
+	kali_vm_boot_button.disabled = not qemu_ok or not vm_ready or busy or bool(kali_vm.vm_running)
+	kali_vm_stop_button.disabled = not bool(kali_vm.vm_running)
+	if is_instance_valid(kali_vm_status) and kali_vm_status.text.begins_with("Checking QEMU"):
+		if not qemu_ok:
+			kali_vm_status.text = "QEMU not found. Install QEMU on this computer to run the full Kali operating system."
+		elif not extractor_ok:
+			kali_vm_status.text = "7-Zip not found. Install 7-Zip to unpack Kali’s prebuilt VM image."
+		elif vm_ready:
+			kali_vm_status.text = "Prebuilt Kali %s is ready. Start it inside the game." % kali_vm.KALI_VERSION
+		else:
+			kali_vm_status.text = "Official Kali %s QEMU image is ready to download." % kali_vm.KALI_VERSION
+
+func _on_kali_vm_status(message: String) -> void:
+	if is_instance_valid(kali_vm_status):
+		kali_vm_status.text = message
+	_refresh_kali_vm_controls()
+
+func _on_kali_vm_download_progress(received: int, total: int) -> void:
+	if not is_instance_valid(kali_vm_progress):
+		return
+	var received_mb := float(received) / 1048576.0
+	if total > 0:
+		kali_vm_progress.text = "%.0f%%  ·  %.0f / %.0f MB" % [100.0 * float(received) / float(total), received_mb, float(total) / 1048576.0]
+	else:
+		kali_vm_progress.text = "Downloaded %.0f MB" % received_mb
+
+func _on_kali_vm_framebuffer(texture: Texture2D) -> void:
+	if is_instance_valid(kali_vm_screen):
+		kali_vm_screen.texture = texture
+
+func _handle_kali_vm_input(event: InputEvent) -> void:
+	if event is InputEventKey:
+		kali_vm.send_key_event(event)
+	elif event is InputEventMouse:
+		if event is InputEventMouseButton and event.pressed and is_instance_valid(kali_vm_screen):
+			kali_vm_screen.grab_focus()
+		kali_vm.send_pointer_event(event.position, kali_vm_screen.size, event)
 
 func _render_mission(column: VBoxContainer) -> void:
 	var mission := _mission_data()
@@ -1460,8 +1692,8 @@ func _render_terminal(column: VBoxContainer) -> void:
 	chrome.add_child(chrome_bar)
 	for dot_color in [Color("#ff5f57"), Color("#febc2e"), Color("#28c840")]:
 		_label(chrome_bar, "●", 12, dot_color)
-	var session_title := _label(chrome_bar, "Terminal  —  %s@kali: ~" % _terminal_user(), 13, Color("#d5dcdf"))
-	session_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	terminal_title_label = _label(chrome_bar, "Training Shell  —  %s@kali: %s" % [_terminal_user(), _terminal_cwd_display()], 13, Color("#d5dcdf"))
+	terminal_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_label(chrome_bar, "KALI  /  TRAINING SHELL", 10, Color("#7f9998"))
 
 	terminal_output = RichTextLabel.new()
@@ -1485,11 +1717,13 @@ func _render_terminal(column: VBoxContainer) -> void:
 	input_box.add_theme_constant_override("separation", 3)
 	input_panel.add_child(input_box)
 	var prompt_path := RichTextLabel.new()
+	prompt_path.name = "TerminalPromptPath"
 	prompt_path.bbcode_enabled = true
 	prompt_path.fit_content = true
 	prompt_path.custom_minimum_size.y = 22
 	prompt_path.add_theme_font_override("normal_font", mono_font)
 	prompt_path.add_theme_font_size_override("normal_font_size", 14)
+	terminal_prompt_label = prompt_path
 	prompt_path.text = _terminal_prompt_markup()
 	input_box.add_child(prompt_path)
 	var form := HBoxContainer.new()
@@ -1518,68 +1752,113 @@ func _terminal_user() -> String:
 	return profile_name.strip_edges().to_lower().replace(" ", "")
 
 func _terminal_prompt_markup() -> String:
-	return "[color=#80938d]┌──([/color][color=#ff7784]%s[/color][color=#a0b0aa]㉿[/color][color=#69c9ef]kali[/color][color=#80938d])-[/color][color=#83c98a][~][/color]" % _terminal_user()
+	var relative_path := _terminal_cwd_display()
+	return "[color=#80938d]┌──([/color][color=#ff7784]%s[/color][color=#a0b0aa]㉿[/color][color=#69c9ef]kali[/color][color=#80938d])-[/color][color=#83c98a][%s][/color]" % [_terminal_user(),relative_path]
+
+func _terminal_cwd_display() -> String:
+	return "~" if terminal_cwd.is_empty() else (terminal_cwd if terminal_cwd.begins_with("/") else "~/%s" % terminal_cwd)
 
 func _run_command(raw: String) -> void:
-	var command := raw.strip_edges().to_lower().replace("  ", " ")
+	var command := " ".join(raw.strip_edges().split(" ", false))
+	var lowered := command.to_lower()
 	if command.is_empty():
 		return
 	if not is_instance_valid(terminal_output):
 		return
+	var prompt_before := _terminal_prompt_markup()
 	if is_instance_valid(terminal_input): terminal_input.clear()
 	terminal_history.append(raw)
 	history_cursor = terminal_history.size()
 	var output := ""
-	match command:
+	var command_parts := command.split(" ",false)
+	var verb := command_parts[0].to_lower() if not command_parts.is_empty() else ""
+	var canonical_command := lowered
+	match verb:
 		"help": output = _help_text()
-		"whoami": output = profile_name.to_lower()
-		"pwd": output = "/home/%s" % profile_name.to_lower()
-		"ls": output = _list_directory(false)
-		"ls -l lab1/": output = _list_directory(true)
-		"mkdir lab1":
-			if files.has("lab1"): output = "mkdir: cannot create directory 'lab1': File exists"
+		"whoami": output = _terminal_user()
+		"pwd": output = _terminal_absolute_path()
+		"clear":
+			terminal_lines.clear()
+			terminal_output.clear()
+			output = ""
+		"history": output = _history_text()
+		"echo": output = command.trim_prefix(command_parts[0]).strip_edges()
+		"ls":
+			var normalized_parts := PackedStringArray()
+			for part in command_parts: normalized_parts.append(part.to_lower())
+			var long_format := normalized_parts.has("-l") or normalized_parts.has("-la") or normalized_parts.has("-al")
+			var classify := normalized_parts.has("-f") or normalized_parts.has("--classify")
+			var target := ""
+			for part in command_parts.slice(1):
+				if not part.begins_with("-"):
+					target = part
+			if long_format and _resolve_virtual_path(target if not target.is_empty() else ".") == "/home/%s/lab1" % _terminal_user():
+				canonical_command = "ls -l lab1/"
+			output = _list_directory(long_format,classify,target)
+		"cd":
+			var requested := command.substr(command.find(" ")+1).strip_edges() if command.contains(" ") else "~"
+			var destination := terminal_previous_cwd if requested == "-" else _resolve_virtual_path(requested)
+			if requested == "-" and terminal_previous_cwd.is_empty():
+				destination = _terminal_home_path()
+			if not _virtual_directory_exists(destination):
+				output = "bash: cd: %s: No such file or directory" % requested
 			else:
-				files["lab1"] = {"type":"dir", "mode":"0755", "owner":profile_name.to_lower()}
-				output = "Created /home/%s/lab1" % profile_name.to_lower()
-		"touch lab1/notes.txt", "touch lab1/secret.txt":
-			if not files.has("lab1"): output = "touch: lab1: No such directory. Create it first."
-			else:
-				var file_name := command.trim_prefix("touch lab1/")
-				files["lab1/" + file_name] = {"type":"file", "content":"", "mode":"0644", "owner":profile_name.to_lower()}
-				output = "Created /home/%s/lab1/%s" % [profile_name.to_lower(), file_name]
-		"cat lab1/notes.txt":
-			output = String(files.get("lab1/notes.txt", {}).get("content", "cat: lab1/notes.txt: No such file. Create it first."))
-		"chmod 600 lab1/secret.txt":
-			if not files.has("lab1/secret.txt"): output = "chmod: cannot access 'lab1/secret.txt': No such file"
-			else:
-				files["lab1/secret.txt"].mode = "0600"
-				output = "Permissions updated: 0600"
-		"sudo chown root lab1/secret.txt":
-			if not files.has("lab1/secret.txt"): output = "chown: cannot access 'lab1/secret.txt': No such file"
-			elif files["lab1/secret.txt"].mode != "0600": output = "Complete chmod 600 first."
-			else:
-				files["lab1/secret.txt"].owner = "root"
-				output = "[sudo] simulated privilege escalation granted for this command\nOwner changed to root; session returned to %s." % profile_name.to_lower()
-		"ip addr", "ip addr eth0": output = _network_interfaces(command.ends_with("eth0"))
-		"hostnamectl": output = "Static hostname: kali\nOperating System: HACKER ROOT simulated Linux\nKernel: 6.6.0-game\nArchitecture: x86_64"
-		"ss": output = "State  Local Address:Port  Service\nLISTEN 192.168.1.10:22  ssh\nLISTEN 192.168.1.60:80  http"
-		"ping gateway.local": output = _simulate_ping("gateway.local", "192.168.1.1", 2)
-		"ping target.local": output = _simulate_ping("target.local", "192.168.1.60", 42)
-		"traceroute scanme.hackeroot.local": output = "traceroute to scanme.hackeroot.local (192.168.1.50)\n1  192.168.1.1  2 ms\n2  192.168.1.50  15 ms"
-		"capture start":
-			capture_active = true
-			packet_events.clear()
-			output = "Capture started on simulated eth0. No host traffic is observed."
-		"capture stop":
-			capture_active = false
-			output = "%d simulated packets captured." % packet_events.size()
+				terminal_previous_cwd = _terminal_absolute_path()
+				terminal_cwd = _virtual_relative_path(destination)
+		"mkdir":
+			var recursive := command_parts.has("-p")
+			var target_dir := _command_argument_after_flags(command_parts)
+			if target_dir.is_empty(): output = "mkdir: missing operand"
+			else: output = _virtual_mkdir(target_dir,recursive)
+		"touch":
+			var target_file := _command_argument_after_flags(command_parts)
+			if target_file.is_empty(): output = "touch: missing file operand"
+			else: output = _virtual_touch(target_file)
+		"rm":
+			var target_file := _command_argument_after_flags(command_parts)
+			if target_file.is_empty(): output = "rm: missing operand"
+			else: output = _virtual_rm(target_file,command_parts.has("-r") or command_parts.has("-rf"))
+		"cat":
+			var target_file := _command_argument_after_flags(command_parts)
+			if target_file.is_empty(): output = "cat: missing file operand"
+			else: output = _virtual_cat(target_file)
+		"chmod":
+			if command_parts.size() < 3: output = "chmod: missing operand"
+			else: output = _virtual_chmod(command_parts[1],command_parts[2])
+		"sudo":
+			if command_parts.size() >= 4 and command_parts[1] == "chown": output = _virtual_chown(command_parts[2],command_parts[3])
+			else: output = "sudo: simulated command not available"
+		"ip":
+			if command_parts.size() >= 2 and ["addr","a"].has(command_parts[1]): output = _network_interfaces(command_parts.has("eth0"))
+			elif command_parts.size() >= 2 and command_parts[1] == "route": output = "default via 192.168.1.1 dev eth0\n192.168.1.0/24 dev eth0 proto kernel scope link"
+			else: output = "Usage: ip {addr|route}"
+		"ifconfig": output = _network_interfaces(false)
+		"hostnamectl": output = " Static hostname: kali\n       Operating System: Kali GNU/Linux Rolling (simulated)\n                 Kernel: 6.6.0-game\n           Architecture: x86_64"
+		"uname": output = "Linux kali 6.6.0-game #1 SMP PREEMPT_DYNAMIC x86_64 GNU/Linux"
+		"ss": output = "Netid  State   Recv-Q  Send-Q  Local Address:Port  Peer Address:Port\ntcp    LISTEN  0       128     0.0.0.0:22        0.0.0.0:*\ntcp    LISTEN  0       128     0.0.0.0:80        0.0.0.0:*"
+		"ping": output = _simulate_ping(command_parts[1] if command_parts.size()>1 else "", "192.168.1.1" if command_parts.size()>1 and command_parts[1]=="gateway.local" else "192.168.1.60", 2 if command_parts.size()>1 and command_parts[1]=="gateway.local" else 42)
+		"traceroute": output = "traceroute to %s (192.168.1.50), 2 hops max\n 1  192.168.1.1  2.1 ms\n 2  192.168.1.50  15.4 ms" % (command_parts[1] if command_parts.size()>1 else "target.local")
+		"nslookup": output = "%s\nServer:  192.168.1.1\nAddress: 192.168.1.1#53\n\nName:    %s\nAddress: 192.168.1.60" % [command_parts[1] if command_parts.size()>1 else "target.local",command_parts[1] if command_parts.size()>1 else "target.local"]
+		"whois": output = "Domain Name: %s\nRegistry Domain ID: SIMULATED\nRegistrar: HackerRoot Training Registry\nThis lookup is simulated inside the lab." % (command_parts[1] if command_parts.size()>1 else "target.local")
+		"nmap": output = _simulate_nmap(command_parts)
+		"curl": output = _simulate_curl(command_parts)
+		"gobuster": output = "Gobuster simulated directory scan\n/status (Status: 200)\n/training (Status: 200)\n/admin (Status: 403)"
+		"capture":
+			if command_parts.size()>1 and command_parts[1]=="start":
+				capture_active = true
+				packet_events.clear()
+				output = "Capture started on simulated eth0. No host traffic is observed."
+			elif command_parts.size()>1 and command_parts[1]=="stop":
+				capture_active = false
+				output = "%d simulated packets captured." % packet_events.size()
+			else: output = "Usage: capture {start|stop}"
 		"packets": output = _packet_listing()
-		"inspect 1": output = _inspect_packet(0)
-		_: output = "%s: command not found. Type help for supported simulated commands." % command.split(" ")[0]
-	var task := _current_tasks().filter(func(item): return item.command == command)
+		"inspect": output = _inspect_packet(int(command_parts[1])-1 if command_parts.size()>1 and command_parts[1].is_valid_int() else 0)
+		_: output = "%s: command not found. Type help for supported simulated commands." % command_parts[0]
+	var task := _current_tasks().filter(func(item): return item.command == canonical_command)
 	if not task.is_empty() and not output.begins_with("chmod:") and not output.begins_with("touch:") and not output.begins_with("cat:") and not output.begins_with("chown:") and not output.begins_with("Complete") and not output.begins_with("inspect:") and not output.begins_with("packets:"):
 		var task_id: String = task[0].id
-		if not completed.has(task_id) and _validate_task_result(command):
+		if not completed.has(task_id) and _validate_task_result(lowered):
 			completed.append(task_id)
 			var current_tasks := _current_tasks()
 			if _count_completed(current_tasks) == current_tasks.size():
@@ -1598,7 +1877,10 @@ func _run_command(raw: String) -> void:
 		else:
 			_save_game()
 	var shown_command := raw.replace("[", "[[")
-	_append_terminal("%s\n[color=#80938d]└─[/color][color=#91dc84]$[/color] %s\n%s" % [_terminal_prompt_markup(), shown_command, output])
+	if is_instance_valid(terminal_prompt_label): terminal_prompt_label.text = _terminal_prompt_markup()
+	if is_instance_valid(terminal_title_label): terminal_title_label.text = "Training Shell  —  %s@kali: %s" % [_terminal_user(), _terminal_cwd_display()]
+	if verb != "clear":
+		_append_terminal("%s\n[color=#80938d]└─[/color][color=#91dc84]$[/color] %s\n%s" % [prompt_before, shown_command, output])
 	if current_app == "packets": _show_app("packets")
 
 func _validate_task_result(command: String) -> bool:
@@ -1609,22 +1891,198 @@ func _validate_task_result(command: String) -> bool:
 	return true
 
 func _help_text() -> String:
-	var lines := ["Supported simulated commands:"]
+	var lines := ["Kali GNU/Linux Rolling — simulated command reference", ""]
+	lines.append("Files: ls [-laF] [path], cd [path], pwd, mkdir [-p] path, touch file, cat file, chmod mode file, rm file, clear, history")
+	lines.append("System: whoami, hostnamectl, uname -a, ip addr, ip route, ss, ifconfig")
+	lines.append("Training network: ping host, traceroute host, nslookup host, whois host, nmap options host, curl URL, gobuster dir")
+	lines.append("Packet lab: capture start|stop, packets, inspect number")
+	lines.append("")
 	for task in _current_tasks(): lines.append("  " + task.command)
-	lines.append("  help")
 	return "\n".join(lines)
 
-func _list_directory(long: bool) -> String:
-	var entries := ["Desktop/", "Documents/"]
-	if files.has("lab1"): entries.append("lab1/")
-	if files.has("lab1/notes.txt"): entries.append("lab1/notes.txt")
-	if files.has("lab1/secret.txt"): entries.append("lab1/secret.txt")
-	if not long: return "    ".join(entries)
-	var rows := []
-	for entry in entries:
-		if entry == "lab1/secret.txt": rows.append("-%s  %s  %s" % [files[entry].mode, files[entry].owner, entry.get_file()])
-		else: rows.append("drwxr-xr-x  player  %s" % entry if entry.ends_with("/") else "-rw-r--r--  player  %s" % entry)
+func _list_directory(long_format: bool, classify: bool = false, requested_path: String = "") -> String:
+	var absolute := _resolve_virtual_path(requested_path if not requested_path.is_empty() else ".")
+	if absolute == "/": return "home"
+	if absolute == "/home": return _terminal_user()
+	if not _virtual_directory_exists(absolute):
+		var entry_key := _virtual_key(absolute)
+		if files.has(entry_key): return _format_virtual_entry(entry_key,entry_key.get_file(),long_format,classify)
+		return "ls: cannot access '%s': No such file or directory" % requested_path
+	var rows: Array[String] = []
+	var prefix := _virtual_key(absolute)
+	if not prefix.is_empty(): prefix += "/"
+	for key in files.keys():
+		var key_string := str(key)
+		if not key_string.begins_with(prefix): continue
+		var remainder := key_string.trim_prefix(prefix)
+		if remainder.is_empty() or remainder.contains("/"): continue
+		rows.append(_format_virtual_entry(key_string,remainder,long_format,classify))
+	rows.sort()
+	if rows.is_empty(): return ""
+	return "\n".join(rows) if long_format else "    ".join(rows)
+
+func _format_virtual_entry(key: String, label: String, long_format: bool, classify: bool) -> String:
+	var item: Dictionary = files.get(key,{})
+	var is_dir: bool = item.get("type","") == "dir"
+	var display_name := label
+	if classify and is_dir: display_name += "/"
+	if not long_format:
+		return "[color=#729fcf]%s[/color]" % display_name if is_dir else display_name
+	var mode := str(item.get("mode","0755" if is_dir else "0644"))
+	var permissions := _mode_to_permissions(mode,is_dir)
+	var owner := str(item.get("owner",_terminal_user()))
+	var bytes := 4096 if is_dir else str(item.get("content","")).to_utf8_buffer().size()
+	return "%s  1 %-10s %-10s %6d Dec 05 12:00 %s" % [permissions,owner,owner,bytes,display_name]
+
+func _terminal_home_path() -> String:
+	return "/home/%s" % _terminal_user()
+
+func _terminal_absolute_path() -> String:
+	if terminal_cwd.begins_with("/"): return terminal_cwd
+	return _terminal_home_path() if terminal_cwd.is_empty() else "%s/%s" % [_terminal_home_path(),terminal_cwd]
+
+func _virtual_relative_path(absolute: String) -> String:
+	if absolute == _terminal_home_path(): return ""
+	if not absolute.begins_with(_terminal_home_path()+"/"): return absolute
+	return absolute.trim_prefix(_terminal_home_path()+"/")
+
+func _resolve_virtual_path(path: String) -> String:
+	var source := path.strip_edges().replace("\\", "/")
+	if source.is_empty() or source == "~": return _terminal_home_path()
+	if source.begins_with("~/"): source = _terminal_home_path()+source.trim_prefix("~")
+	elif not source.begins_with("/"): source = _terminal_absolute_path().path_join(source)
+	var parts: Array[String] = []
+	for part in source.split("/",false):
+		if part == "." or part.is_empty(): continue
+		if part == "..":
+			if not parts.is_empty(): parts.pop_back()
+		else: parts.append(part)
+	return "/"+"/".join(parts)
+
+func _virtual_key(absolute: String) -> String:
+	if absolute == _terminal_home_path(): return ""
+	if absolute == "/": return ""
+	return absolute.trim_prefix(_terminal_home_path()+"/")
+
+func _virtual_directory_exists(absolute: String) -> bool:
+	if absolute == "/" or absolute == "/home" or absolute == _terminal_home_path(): return true
+	var item: Dictionary = files.get(_virtual_key(absolute),{})
+	return item.get("type","") == "dir"
+
+func _ensure_virtual_home() -> void:
+	var owner := _terminal_user()
+	for name in ["Desktop","Documents","Downloads"]:
+		if not files.has(name): files[name] = {"type":"dir","mode":"0755","owner":owner}
+	if not files.has("Desktop/README.txt"):
+		files["Desktop/README.txt"] = {"type":"file","content":"Welcome to the Kali training workstation.\nUse the app launcher to open Terminal, Files, Browser, Network, or Packet Inspector.\n","mode":"0644","owner":owner}
+	if not files.has("Documents/notes.txt"):
+		files["Documents/notes.txt"] = {"type":"file","content":"HackerRoot lab notes\n\nKeep commands inside the simulated training environment.\n","mode":"0644","owner":owner}
+
+func _command_argument_after_flags(parts: PackedStringArray) -> String:
+	for index in range(1,parts.size()):
+		if not parts[index].begins_with("-"): return parts[index]
+	return ""
+
+func _virtual_mkdir(path: String, recursive: bool) -> String:
+	var absolute := _resolve_virtual_path(path)
+	var key := _virtual_key(absolute)
+	if key.is_empty(): return "mkdir: cannot create directory '/': File exists"
+	if files.has(key): return "mkdir: cannot create directory '%s': File exists" % path
+	var parent_path := absolute.get_base_dir()
+	if not _virtual_directory_exists(parent_path):
+		if not recursive: return "mkdir: cannot create directory '%s': No such file or directory" % path
+		var parent_relative := _virtual_relative_path(parent_path)
+		var parent_key := _virtual_key(parent_path)
+		if not parent_key.is_empty():
+			var parent_result := _virtual_mkdir(parent_relative,true)
+			if parent_result.begins_with("mkdir:"): return parent_result
+	files[key] = {"type":"dir","mode":"0755","owner":_terminal_user()}
+	_save_game()
+	return ""
+
+func _virtual_rm(path: String, recursive: bool) -> String:
+	var key := _virtual_key(_resolve_virtual_path(path))
+	if not files.has(key): return "rm: cannot remove '%s': No such file or directory" % path
+	if files[key].get("type","") == "dir":
+		var descendants: Array[String] = []
+		for existing in files.keys():
+			if str(existing).begins_with(key+"/"): descendants.append(str(existing))
+		if not recursive: return "rm: cannot remove '%s': Is a directory" % path
+		for child_key in descendants: files.erase(child_key)
+	files.erase(key)
+	_save_game()
+	return ""
+
+func _virtual_touch(path: String) -> String:
+	var absolute := _resolve_virtual_path(path)
+	var key := _virtual_key(absolute)
+	if key.is_empty(): return "touch: cannot touch '/': Is a directory"
+	if files.has(key): return ""
+	if not _virtual_directory_exists(absolute.get_base_dir()): return "touch: cannot touch '%s': No such file or directory" % path
+	files[key] = {"type":"file","content":"","mode":"0644","owner":_terminal_user()}
+	_save_game()
+	return ""
+
+func _virtual_cat(path: String) -> String:
+	var key := _virtual_key(_resolve_virtual_path(path))
+	if not files.has(key): return "cat: %s: No such file or directory" % path
+	var item: Dictionary = files[key]
+	if item.get("type","") == "dir": return "cat: %s: Is a directory" % path
+	return str(item.get("content",""))
+
+func _virtual_chmod(mode: String, path: String) -> String:
+	var key := _virtual_key(_resolve_virtual_path(path))
+	if not files.has(key) or files[key].get("type","") == "dir": return "chmod: cannot access '%s': No such file" % path
+	var normalized_mode := mode.trim_prefix("0")
+	if normalized_mode.is_empty() or normalized_mode.length() > 3:
+		return "chmod: invalid mode: '%s'" % mode
+	for digit in normalized_mode:
+		if not "01234567".contains(digit): return "chmod: invalid mode: '%s'" % mode
+	files[key].mode = normalized_mode.pad_zeros(4)
+	_save_game()
+	return ""
+
+func _virtual_chown(owner: String, path: String) -> String:
+	var key := _virtual_key(_resolve_virtual_path(path))
+	if not files.has(key): return "chown: cannot access '%s': No such file" % path
+	if files[key].get("mode","") != "0600" and path.ends_with("secret.txt"): return "Complete chmod 600 first."
+	files[key].owner = owner
+	_save_game()
+	return "[sudo] simulated privilege escalation granted for this command\nOwner changed to %s." % owner
+
+func _mode_to_permissions(mode: String, is_dir: bool) -> String:
+	var digits := mode.trim_prefix("0")
+	while digits.length() < 3: digits = "0"+digits
+	var result := "d" if is_dir else "-"
+	for digit_text in digits.substr(digits.length()-3,3):
+		var digit := int(digit_text)
+		result += "r" if digit & 4 else "-"
+		result += "w" if digit & 2 else "-"
+		result += "x" if digit & 1 else "-"
+	return result
+
+func _history_text() -> String:
+	var rows: Array[String] = []
+	for index in range(terminal_history.size()): rows.append("%4d  %s" % [index+1,terminal_history[index]])
 	return "\n".join(rows)
+
+func _simulate_nmap(parts: PackedStringArray) -> String:
+	var target := parts[parts.size()-1] if parts.size()>1 else "target.local"
+	if parts.has("-sn"):
+		return "Starting Nmap 7.94 ( simulated )\nNmap scan report for %s\nHost is up (0.0020s latency).\nNmap done: 1 IP address (1 host up) scanned" % target
+	var rows := ["Starting Nmap 7.94 ( simulated )", "Nmap scan report for %s (192.168.1.60)" % target, "Host is up (0.042s latency).", "PORT     STATE SERVICE"]
+	rows.append("22/tcp   open  ssh")
+	if parts.has("-sV"): rows.append("80/tcp   open  http  nginx 1.24 (simulated)")
+	else: rows.append("80/tcp   open  http")
+	if parts.has("-O"): rows.append("OS details: Linux 6.x (simulated)")
+	rows.append("Nmap done: 1 IP address (1 host up) scanned in 1.21 seconds")
+	return "\n".join(rows)
+
+func _simulate_curl(parts: PackedStringArray) -> String:
+	var address := parts[parts.size()-1] if parts.size()>1 else "http://target.local"
+	if parts.has("-I") or parts.has("-i"):
+		return "HTTP/1.1 200 OK\nServer: nginx/1.24 (simulated)\nContent-Type: text/html; charset=utf-8\nConnection: close"
+	return "<!doctype html>\n<html><title>HackerRoot Training Target</title><body>Fictional lab page for %s</body></html>" % address
 
 func _network_interfaces(single: bool) -> String:
 	if single: return "eth0: UP\n  inet 192.168.1.10/24\n  ether 00:1a:2b:3c:4d:5e"
@@ -1650,26 +2108,120 @@ func _inspect_packet(index: int) -> String:
 	return "Frame %d\nEthernet II\nIPv4: %s → %s\nProtocol: %s\nLength: %d bytes" % [index + 1, packet.src, packet.dst, packet.protocol, packet.size]
 
 func _render_files(column: VBoxContainer) -> void:
-	_label(column, "VIRTUAL FILESYSTEM  /  NO HOST FILE ACCESS", 13, Color("#57dec0"))
-	_label(column, "Files", 29, Color("#eef6fc"))
-	_label(column, "/home/%s" % profile_name.to_lower(), 15, Color("#b5c9d9"))
-	var listing := VBoxContainer.new()
-	listing.add_theme_constant_override("separation", 8)
-	column.add_child(listing)
-	for item in ["Desktop/", "Documents/"]:
-		_label(listing, "▸  " + item, 16, Color("#b4cad9"))
-	if files.has("lab1"):
-		_label(listing, "▾  lab1/", 16, Color("#78e1c0"))
-	if files.has("lab1/notes.txt"):
-		_label(listing, "     ▤  notes.txt   (%s)" % files["lab1/notes.txt"].mode, 15, Color("#c7d5e0"))
-	if files.has("lab1/secret.txt"):
-		_label(listing, "     ▤  secret.txt   %s  owner: %s" % [files["lab1/secret.txt"].mode, files["lab1/secret.txt"].owner], 15, Color("#c7d5e0"))
-	if files.has("lab1/secret.txt"):
-		_label(listing, "     ▤  secret.txt   %s  owner: %s" % [files["lab1/secret.txt"].mode, files["lab1/secret.txt"].owner], 15, Color("#c7d5e0"))
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(spacer)
-	_label(column, "Create files in the terminal with mkdir and touch. Files exist only in this safe game simulation.", 14, Color("#8198aa"))
+	_label(column, "KALI FILES  /  HOME DIRECTORY", 13, Color("#6aaee5"))
+	_label(column, "File Manager", 29, Color("#eef6fc"))
+	var path_row := HBoxContainer.new()
+	path_row.add_theme_constant_override("separation",8)
+	column.add_child(path_row)
+	_label(path_row,"Location",12,Color("#8098aa"))
+	_label(path_row,_terminal_absolute_path(),14,Color("#c8d7e4"))
+	if not terminal_cwd.is_empty():
+		_button(path_row,"UP",func():
+			terminal_cwd = _virtual_relative_path(_terminal_absolute_path().get_base_dir())
+			_show_app("files")
+		)
+	var card_grid := GridContainer.new()
+	card_grid.columns = 3
+	card_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	card_grid.add_theme_constant_override("h_separation",12)
+	card_grid.add_theme_constant_override("v_separation",12)
+	column.add_child(card_grid)
+	var prefix := _virtual_key(_terminal_absolute_path())
+	if not prefix.is_empty(): prefix += "/"
+	var entries: Array[String] = []
+	for key in files.keys():
+		var key_string := str(key)
+		if key_string.begins_with(prefix) and not key_string.trim_prefix(prefix).contains("/"):
+			entries.append(key_string)
+	entries.sort()
+	for key in entries:
+		var entry: Dictionary = files[key]
+		var is_dir: bool = entry.get("type","") == "dir"
+		var item_card := PanelContainer.new()
+		item_card.custom_minimum_size = Vector2(150,88)
+		item_card.add_theme_stylebox_override("panel",_panel_style(Color("#101b2a"),Color("#263f58")))
+		card_grid.add_child(item_card)
+		var details := _vbox(item_card,6)
+		var icon := _label(details,"▰" if is_dir else "▤",21,Color("#70aef0" if is_dir else "#bbc8d4"),HORIZONTAL_ALIGNMENT_CENTER)
+		icon.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var name_label := _label(details,key.get_file(),13,Color("#e2ebf2"),HORIZONTAL_ALIGNMENT_CENTER)
+		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if is_dir:
+			item_card.gui_input.connect(_handle_file_card_input.bind(key))
+	_label(column,"Folders and files are stored in the game’s simulated home directory.",12,Color("#8198aa"))
+
+func _handle_file_card_input(event: InputEvent, key: String) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		terminal_cwd = _virtual_relative_path(_terminal_home_path().path_join(key))
+		_show_app("files")
+
+func _render_browser(column: VBoxContainer) -> void:
+	_label(column,"KALI WEB BROWSER  /  OFFLINE TRAINING PORTAL",13,Color("#6aaee5"))
+	_label(column,"Browser",29,Color("#eef6fc"))
+	var address := LineEdit.new()
+	address.text = "https://academy.hackeroot.local"
+	address.add_theme_font_size_override("font_size",14)
+	address.add_theme_color_override("font_color",Color("#d6e3ed"))
+	column.add_child(address)
+	var page := PanelContainer.new()
+	page.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page.add_theme_stylebox_override("panel",_panel_style(Color("#f2f4f7"),Color("#b9c7d2")))
+	column.add_child(page)
+	var page_box := _vbox(page,15)
+	_label(page_box,"HALDEN ACADEMY  /  STUDENT PORTAL",12,Color("#2671aa"))
+	_label(page_box,"Welcome, %s" % profile_name,26,Color("#172b3f"))
+	var article := _label(page_box,"Your workstation browser opens the local training portal and fictional lab pages. Try curl, nslookup, or whois in Terminal to inspect simulated responses.",15,Color("#334c62"))
+	article.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_button(page_box,"OPEN DAY %02d MISSION" % campaign_day,func(): _show_app("mission"))
+
+func _render_editor(column: VBoxContainer) -> void:
+	_label(column,"KALI TEXT EDITOR  /  LOCAL VIRTUAL FILE",13,Color("#6aaee5"))
+	_label(column,"Text Editor",29,Color("#eef6fc"))
+	var file_path := "Documents/notes.txt"
+	var editor := TextEdit.new()
+	editor.name = "VirtualTextEditor"
+	editor.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	editor.custom_minimum_size.y = 280
+	editor.add_theme_font_size_override("font_size",14)
+	editor.add_theme_color_override("font_color",Color("#d6e3ed"))
+	editor.add_theme_color_override("background_color",Color("#101820"))
+	editor.text = str(files.get(file_path,{}).get("content",""))
+	column.add_child(editor)
+	_button(column,"SAVE NOTES",_save_virtual_editor.bind(editor,file_path))
+
+func _save_virtual_editor(editor: TextEdit, file_path: String) -> void:
+	files[file_path] = {"type":"file","content":editor.text,"mode":str(files.get(file_path,{}).get("mode","0644")),"owner":_terminal_user()}
+	_save_game()
+	_show_toast("NOTES SAVED TO VIRTUAL FILESYSTEM")
+
+func _render_system_monitor(column: VBoxContainer) -> void:
+	_label(column,"SYSTEM MONITOR  /  SIMULATED KALI WORKSTATION",13,Color("#6aaee5"))
+	_label(column,"System Monitor",29,Color("#eef6fc"))
+	for metric in [["CPU",38.0,Color("#5db9ed")],["MEMORY",54.0,Color("#85c994")],["NETWORK",72.0 if capture_active else 12.0,Color("#d4a86b")]]:
+		var row := VBoxContainer.new()
+		column.add_child(row)
+		_label(row,metric[0],12,Color("#a9bbca"))
+		var meter := ProgressBar.new()
+		meter.custom_minimum_size.y = 22
+		meter.value = metric[1]
+		meter.show_percentage = true
+		row.add_child(meter)
+	_label(column,"kali  •  Linux 6.6.0-game  •  x86_64  •  eth0 192.168.1.10",12,Color("#8198aa"))
+
+func _render_settings(column: VBoxContainer) -> void:
+	_label(column,"KALI SETTINGS  /  USER SESSION",13,Color("#6aaee5"))
+	_label(column,"Settings",29,Color("#eef6fc"))
+	for pair in [["User","%s@kali" % _terminal_user()],["Shell","zsh-compatible training shell"],["Network","eth0 · 192.168.1.10/24"],["Session","Safe simulated environment"]]:
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel",_panel_style(Color("#101b2a"),Color("#263f58")))
+		column.add_child(card)
+		var row := HBoxContainer.new()
+		card.add_child(row)
+		_label(row,pair[0],13,Color("#88a0b2"))
+		var spacer := Control.new()
+		spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(spacer)
+		_label(row,pair[1],13,Color("#e0e9ef"))
 
 func _render_network(column: VBoxContainer) -> void:
 	_label(column, "NETWORK LAB  /  FICTIONAL PRIVATE NETWORK", 13, Color("#57dec0"))
@@ -1679,7 +2231,7 @@ func _render_network(column: VBoxContainer) -> void:
 	map.add_theme_constant_override("separation", 18)
 	map.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(map)
-	for pair in [["PLAYER WORKSTATION", "eth0  •  192.168.1.10/24", "#2fcab5"], ["GATEWAY", "192.168.1.1  •  2 ms", "#65a6ff"], ["MISSION SERVER", "target.local  •  192.168.1.60", "#c982ff"]]:
+	for pair in [["PLAYER WORKSTATION", "eth0  •  192.168.1.10/24", "#2fcab5"], ["GATEWAY", "192.168.1.1  •  2 ms", "#65a6ff"], ["MISSION SERVER", "target.local  •  192.168.1.60", "#c982ff"], ["KALI VM LAB", "10.77.0.20  •  isolated", "#a0a8ff"]]:
 		var card := PanelContainer.new()
 		card.custom_minimum_size = Vector2(190, 150)
 		card.add_theme_stylebox_override("panel", _panel_style(Color("#102236"), Color(pair[2])))
@@ -1687,7 +2239,7 @@ func _render_network(column: VBoxContainer) -> void:
 		var details := _vbox(card, 14)
 		_label(details, pair[0], 13, Color(pair[2]), HORIZONTAL_ALIGNMENT_CENTER)
 		_label(details, pair[1], 14, Color("#d8e4ee"), HORIZONTAL_ALIGNMENT_CENTER)
-	_label(column, "Use `ip addr` and `ping gateway.local` in the terminal. The target is fictional and cannot route to the public internet.", 14, Color("#829aab"))
+	_label(column, "The full Kali VM uses its own restricted 10.77.0.0/24 lab, with Halden Academy at .60 and Archive Node at .61. The Training Shell uses the separate story network. Neither lab routes to public internet targets.", 14, Color("#829aab"))
 
 func _render_packets(column: VBoxContainer) -> void:
 	_label(column, "PACKET INSPECTOR  /  SIMULATED TRAFFIC", 13, Color("#57dec0"))
@@ -1733,11 +2285,11 @@ func _open_workstation() -> void:
 	if not desktop.visible:
 		desktop.visible = true
 		world_ui.visible = false
-		_show_app("mission")
+		_show_app("kali_vm")
 		player.set_active(false)
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
-func open_workstation(app: String = "mission") -> void:
+func open_workstation(app: String = "kali_vm") -> void:
 	_open_workstation()
 	_show_app(app)
 

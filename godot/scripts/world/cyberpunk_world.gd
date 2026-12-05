@@ -23,42 +23,42 @@ func _process(delta: float) -> void:
 	_update_motes(delta)
 
 func _build_atmosphere() -> void:
-	# --- WorldEnvironment: deep cyberpunk night ---
+	# --- WorldEnvironment: bright cyberpunk twilight ---
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color("#020308")
-	sky_mat.sky_horizon_color = Color("#0e142a")
-	sky_mat.sky_curve = 0.15
-	sky_mat.ground_bottom_color = Color("#010206")
-	sky_mat.ground_horizon_color = Color("#0a0e22")
+	sky_mat.sky_top_color = Color("#091321")
+	sky_mat.sky_horizon_color = Color("#445363")
+	sky_mat.sky_curve = 0.24
+	sky_mat.ground_bottom_color = Color("#07101f")
+	sky_mat.ground_horizon_color = Color("#263342")
 	sky_mat.sun_angle_max = 1.0
 	sky_mat.use_debanding = true
 	sky.sky_material = sky_mat
 	env.sky = sky
-	env.background_energy_multiplier = 0.40
-	# Use a stable blue ambient fill: the procedural sky is intentionally dark,
-	# so sampling it directly left non-emissive surfaces almost black.
+	env.background_energy_multiplier = 0.70
+	# Stable blue ambient fill keeps non-emissive geometry and texture colors
+	# readable while preserving the night-city palette.
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_sky_contribution = 0.20
-	env.ambient_light_color = Color("#586f9b")
-	env.ambient_light_energy = 0.88
+	env.ambient_light_sky_contribution = 0.32
+	env.ambient_light_color = Color("#aab3c0")
+	env.ambient_light_energy = 1.05
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.10
-	env.tonemap_white = 2.20
+	env.tonemap_exposure = 1.12
+	env.tonemap_white = 2.35
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-	env.fog_light_color = Color("#17213a")
-	env.fog_light_energy = 0.85
-	env.fog_density = 0.0028
-	env.fog_sky_affect = 0.25
+	env.fog_light_color = Color("#253959")
+	env.fog_light_energy = 0.72
+	env.fog_density = 0.0019
+	env.fog_sky_affect = 0.18
 	env.fog_height = 5.0
 	env.fog_height_density = 0.45
 	env.glow_enabled = true
-	env.glow_intensity = 0.44
-	env.glow_bloom = 0.06
-	env.glow_hdr_threshold = 1.15
+	env.glow_intensity = 0.30
+	env.glow_bloom = 0.035
+	env.glow_hdr_threshold = 1.35
 	env.glow_hdr_scale = 1.1
 	env.ssao_enabled = false
 	env.ssao_radius = 1.4
@@ -83,8 +83,8 @@ func _build_atmosphere() -> void:
 	var moon := DirectionalLight3D.new()
 	moon.name = "Moonlight"
 	moon.rotation_degrees = Vector3(-55, -30, 0)
-	moon.light_color = Color("#8aa8ff")
-	moon.light_energy = 1.35
+	moon.light_color = Color("#c5d2e4")
+	moon.light_energy = 1.55
 	moon.shadow_enabled = true
 	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	moon.directional_shadow_max_distance = 42.0
@@ -113,7 +113,7 @@ func _build_atmosphere() -> void:
 			lamp.shadow_enabled = false
 			add_child(lamp)
 		@warning_ignore("unused_variable")
-		var glow := _sphere("LampGlow", Vector3(lp.x, 3.5, lp.z), 0.5, _glow_mat(Color("#4fd1ff"), 1.8))
+		var glow := _sphere("LampGlow", Vector3(lp.x, 3.5, lp.z), 0.14, _glow_mat(Color("#d5e5ff"), 0.72))
 		glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		lamp_index += 1
 
@@ -235,15 +235,15 @@ func _update_motes(delta: float) -> void:
 		entry.node.position.y = entry.base_y + sin(_clock * 1.5 + entry.phase) * 0.15
 
 func _build_horizon_city() -> void:
-	var shell := _mat(Color("#182849"), 0.60, Color("#10244a"))
-	shell.albedo_texture = load("res://assets/textures/academy_facade_albedo.png") as Texture2D
-	shell.normal_texture = load("res://assets/textures/academy_facade_normal.png") as Texture2D
+	var shell := _mat(Color("#8793a3"), 0.88)
+	shell.albedo_texture = load("res://assets/textures/cast_concrete_albedo.png") as Texture2D
+	shell.normal_texture = load("res://assets/textures/cast_concrete_normal.png") as Texture2D
 	shell.normal_enabled = true
-	shell.normal_scale = 0.12
-	shell.roughness_texture = load("res://assets/textures/academy_facade_roughness.png") as Texture2D
+	shell.normal_scale = 0.20
+	shell.roughness_texture = load("res://assets/textures/cast_concrete_roughness.png") as Texture2D
 	shell.uv1_triplanar = true
 	shell.uv1_world_triplanar = true
-	shell.uv1_scale = Vector3(0.085,0.085,0.085)
+	shell.uv1_scale = Vector3(0.12,0.12,0.12)
 	var trim := _metal_mat(Color("#8198b7"),Color("#1b315a"))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4481
@@ -330,13 +330,10 @@ func _metal_mat(tint: Color, accent: Color) -> StandardMaterial3D:
 	material.roughness_texture = load("res://assets/textures/cyber_steel_roughness.png") as Texture2D
 	material.normal_texture = load("res://assets/textures/cyber_steel_normal.png") as Texture2D
 	material.normal_enabled = true
-	material.normal_scale = 0.14
-	material.metallic = 0.48
-	material.roughness = 0.34
-	material.metallic_specular = 0.75
-	material.emission_enabled = true
-	material.emission = accent.darkened(0.25)
-	material.emission_energy_multiplier = 0.38
+	material.normal_scale = 0.18
+	material.metallic = 0.68
+	material.roughness = 0.46
+	material.metallic_specular = 0.52
 	return material
 
 func _glow_mat(color: Color, energy: float) -> StandardMaterial3D:

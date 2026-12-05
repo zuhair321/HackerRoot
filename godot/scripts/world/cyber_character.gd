@@ -70,9 +70,9 @@ func _ready() -> void:
 	var character_fill := OmniLight3D.new()
 	character_fill.name = "CyborgReadabilityFill"
 	character_fill.position = Vector3(0.0, 1.55, -0.15)
-	character_fill.light_color = Color("#65b8ff")
-	character_fill.light_energy = 7.0
-	character_fill.omni_range = 8.0
+	character_fill.light_color = Color("#b4c9e8")
+	character_fill.light_energy = 2.2
+	character_fill.omni_range = 5.0
 	character_fill.shadow_enabled = false
 	add_child(character_fill)
 	add_to_group("player")
@@ -103,10 +103,9 @@ func _boost_textured_materials() -> void:
 			var source := mesh_instance.get_active_material(surface)
 			if source is StandardMaterial3D:
 				var material := (source as StandardMaterial3D).duplicate() as StandardMaterial3D
-				material.albedo_color *= Color(1.55, 1.60, 1.72, 1.0)
-				material.emission_enabled = true
-				material.emission = Color("#1b2947")
-				material.emission_energy_multiplier = 0.42
+				# Preserve the imported PBR maps and let scene lighting shape them.
+				material.albedo_color *= Color(1.10, 1.10, 1.12, 1.0)
+				material.emission_enabled = false
 				mesh_instance.set_surface_override_material(surface, material)
 
 func _init_materials() -> void:

@@ -78,4 +78,4 @@ anti_aliasing/quality/msaa_3d=1
 rendering/lights/use_shadows=true
 rendering/lights/shadow_map_size=1024
 rendering/lights/shadow_max_count=4
-rendering/scaling_3d/scale=0.8
+rendering/scaling_3d/scale=0.9

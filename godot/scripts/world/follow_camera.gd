@@ -5,9 +5,11 @@ extends Camera3D
 @export var pitch := 0.40
 @export_range(34.0, 52.0, 0.5) var min_fov := 36.0
 @export_range(34.0, 52.0, 0.5) var max_fov := 48.0
-@export var damping := 9.0
+@export var damping := 18.0
 @export var look_ahead := 1.7
-@export var mouse_sensitivity := 0.0028
+@export_range(0.001, 0.008, 0.0001) var mouse_sensitivity := 0.0032
+@export_range(0.15, 1.1, 0.01) var min_pitch := 0.18
+@export_range(0.15, 1.1, 0.01) var max_pitch := 0.96
 
 var target: CharacterBody3D
 var focus_point := Vector3.ZERO
@@ -84,8 +86,10 @@ func _input(event: InputEvent) -> void:
 	# Read motion before HUD Controls can mark it handled; captured mouse motion
 	# is what drives the third-person camera in normal gameplay.
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		yaw -= event.relative.x * mouse_sensitivity
-		pitch = clampf(pitch - event.relative.y * mouse_sensitivity, 0.14, 0.67)
+		yaw = wrapf(yaw - event.relative.x * mouse_sensitivity, -PI, PI)
+		# Screen Y grows downward: moving the mouse upward lowers the camera
+		# pitch angle and therefore looks up, matching standard third-person controls.
+		pitch = clampf(pitch + event.relative.y * mouse_sensitivity, min_pitch, max_pitch)
 	elif event is InputEventMouseButton and event.pressed:
 		# Re-capture after the OS releases the pointer (for example after alt-tab).
 		# Consume this click so it does not accidentally activate a HUD control.
