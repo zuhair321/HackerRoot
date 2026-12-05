@@ -1,12 +1,12 @@
 extends Camera3D
 ## Damped over-shoulder camera for the full 3D plaza and title tableau.
 
-@export var follow_distance := 6.8
-@export var pitch := 0.40
-@export_range(34.0, 52.0, 0.5) var min_fov := 36.0
-@export_range(34.0, 52.0, 0.5) var max_fov := 48.0
-@export var damping := 18.0
-@export var look_ahead := 1.7
+@export var follow_distance := 5.0
+@export var pitch := 0.38
+@export_range(38.0, 58.0, 0.5) var min_fov := 40.0
+@export_range(38.0, 58.0, 0.5) var max_fov := 58.0
+@export var damping := 16.0
+@export var look_ahead := 1.0
 @export_range(0.001, 0.008, 0.0001) var mouse_sensitivity := 0.0032
 @export_range(0.15, 1.1, 0.01) var min_pitch := 0.18
 @export_range(0.15, 1.1, 0.01) var max_pitch := 0.96
@@ -14,7 +14,7 @@ extends Camera3D
 var target: CharacterBody3D
 var focus_point := Vector3.ZERO
 var yaw := 0.0
-var fov_goal := 42.0
+var fov_goal := 48.0
 
 func _ready() -> void:
 	process_priority = 100
@@ -27,7 +27,7 @@ func _ready() -> void:
 		var chars := get_tree().get_nodes_in_group("player")
 		if chars.size() > 0:
 			target = chars[0] as CharacterBody3D
-	fov = 42.0
+	fov = 48.0
 	fov_goal = fov
 	far = 450.0
 	if is_instance_valid(target):

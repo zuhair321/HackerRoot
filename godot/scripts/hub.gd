@@ -721,6 +721,7 @@ func _build_mentor(pos: Vector3) -> void:
 		character_model.position.y = 0.0
 		character_model.scale = Vector3.ONE * 1.1
 		npc.add_child(character_model)
+		_pose_mara_for_standing(character_model)
 		for node in character_model.find_children("*", "MeshInstance3D", true, false):
 			var mesh_instance := node as MeshInstance3D
 			if not is_instance_valid(mesh_instance.mesh):
@@ -753,6 +754,25 @@ func _build_mentor(pos: Vector3) -> void:
 	name_tag.font_size = 38
 	name_tag.modulate = Color("#bdffe7")
 	npc.add_child(name_tag)
+
+func _pose_mara_for_standing(character_model: Node3D) -> void:
+	# The source bind pose holds Mara's elbows and hands too far from her sides.
+	# Rotate the shoulder joints slightly inward in model space while preserving
+	# the imported rig's own joint orientation and skin binding.
+	for node in character_model.find_children("*", "Skeleton3D", true, false):
+		var skeleton := node as Skeleton3D
+		for side in ["L", "R"]:
+			var shoulder_index := skeleton.find_bone("DEF-shoulder." + side)
+			if shoulder_index < 0:
+				continue
+			var parent_index := skeleton.get_bone_parent(shoulder_index)
+			var parent_basis := Basis.IDENTITY
+			if parent_index >= 0:
+				parent_basis = skeleton.get_bone_global_pose(parent_index).basis.orthonormalized()
+			var inward_angle := deg_to_rad(12.0) * (1.0 if side == "L" else -1.0)
+			var model_space_delta := Quaternion(Vector3(0.0, 0.0, 1.0), inward_angle)
+			var local_delta := parent_basis.get_rotation_quaternion().inverse() * model_space_delta * parent_basis.get_rotation_quaternion()
+			skeleton.set_bone_pose_rotation(shoulder_index, local_delta * skeleton.get_bone_pose_rotation(shoulder_index))
 
 func _build_street_console(pos: Vector3) -> void:
 	var kiosk := Node3D.new()
