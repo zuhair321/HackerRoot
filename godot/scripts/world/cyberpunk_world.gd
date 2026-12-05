@@ -100,9 +100,9 @@ func _build_atmosphere() -> void:
 	var lamp_index := 0
 	for lp in lamp_positions:
 		@warning_ignore("unused_variable")
-		var pole := _cylinder("LampPole", Vector3(lp.x, 1.7, lp.z), 0.06, 3.4, _mat(Color("#161e32"), 0.55))
+		var pole := _cylinder("LampPole", Vector3(lp.x, 1.7, lp.z), 0.06, 3.4, _metal_mat(Color("#d8e8f5"),Color("#3fc9ff")))
 		@warning_ignore("unused_variable")
-		var head := _box("LampHead", Vector3(lp.x, 3.3, lp.z), Vector3(0.40, 0.12, 0.40), _mat(Color("#223048"), 0.30))
+		var head := _box("LampHead", Vector3(lp.x, 3.3, lp.z), Vector3(0.40, 0.12, 0.40), _metal_mat(Color("#c5d9ea"),Color("#3fc9ff")))
 		if lamp_index % 2 == 0:
 			var lamp := OmniLight3D.new()
 			lamp.name = "StreetLamp"
@@ -236,7 +236,15 @@ func _update_motes(delta: float) -> void:
 
 func _build_horizon_city() -> void:
 	var shell := _mat(Color("#182849"), 0.60, Color("#10244a"))
-	var trim := _mat(Color("#263b63"), 0.35, Color("#1b315a"))
+	shell.albedo_texture = load("res://assets/textures/academy_facade_albedo.png") as Texture2D
+	shell.normal_texture = load("res://assets/textures/academy_facade_normal.png") as Texture2D
+	shell.normal_enabled = true
+	shell.normal_scale = 0.12
+	shell.roughness_texture = load("res://assets/textures/academy_facade_roughness.png") as Texture2D
+	shell.uv1_triplanar = true
+	shell.uv1_world_triplanar = true
+	shell.uv1_scale = Vector3(0.085,0.085,0.085)
+	var trim := _metal_mat(Color("#8198b7"),Color("#1b315a"))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4481
 	var x_positions := [-56.0, -42.0, -28.0, -14.0, 0.0, 14.0, 28.0, 42.0, 56.0]
@@ -314,6 +322,22 @@ func _mat(color: Color, roughness: float, emission: Color = Color.BLACK) -> Stan
 		m.emission = emission
 		m.emission_energy_multiplier = 0.7
 	return m
+
+func _metal_mat(tint: Color, accent: Color) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = load("res://assets/textures/cyber_steel_albedo.png") as Texture2D
+	material.albedo_color = tint
+	material.roughness_texture = load("res://assets/textures/cyber_steel_roughness.png") as Texture2D
+	material.normal_texture = load("res://assets/textures/cyber_steel_normal.png") as Texture2D
+	material.normal_enabled = true
+	material.normal_scale = 0.14
+	material.metallic = 0.48
+	material.roughness = 0.34
+	material.metallic_specular = 0.75
+	material.emission_enabled = true
+	material.emission = accent.darkened(0.25)
+	material.emission_energy_multiplier = 0.38
+	return material
 
 func _glow_mat(color: Color, energy: float) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()

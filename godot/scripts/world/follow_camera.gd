@@ -1,7 +1,7 @@
 extends Camera3D
 ## Damped over-shoulder camera for the full 3D plaza and title tableau.
 
-@export var follow_distance := 6.5
+@export var follow_distance := 6.8
 @export var pitch := 0.40
 @export_range(34.0, 52.0, 0.5) var min_fov := 36.0
 @export_range(34.0, 52.0, 0.5) var max_fov := 48.0
@@ -29,7 +29,7 @@ func _ready() -> void:
 	fov_goal = fov
 	far = 450.0
 	if is_instance_valid(target):
-		focus_point = target.global_position + Vector3(0, 1.45, 0)
+		focus_point = target.global_position + Vector3(0, 1.58, 0)
 		global_position = target.global_position + Vector3(0, 3.35, follow_distance)
 		look_at(focus_point + Vector3(0, 0.15, -look_ahead), Vector3.UP)
 
@@ -45,7 +45,7 @@ func _process(delta: float) -> void:
 				target = players[0] as CharacterBody3D
 		if not is_instance_valid(target):
 			return
-		focus_point = target.global_position + Vector3(0.0, 1.45, 0.0)
+		focus_point = target.global_position + Vector3(0.0, 1.58, 0.0)
 	var root := target.get_parent()
 	var menu := root.get("menu_screen") as Control
 	var title_mode := not bool(target.get("active")) and is_instance_valid(menu) and menu.visible
@@ -63,7 +63,7 @@ func _process(delta: float) -> void:
 	var player_position := target.global_position
 	var planar_velocity := Vector3(target.velocity.x, 0, target.velocity.z)
 	var forward := Vector3(sin(yaw), 0, -cos(yaw))
-	var desired_focus := player_position + Vector3(0, 1.48, 0) + planar_velocity.limit_length(4.0) * 0.16
+	var desired_focus := player_position + Vector3(0, 1.58, 0) + planar_velocity.limit_length(4.0) * 0.16
 	focus_point = focus_point.lerp(desired_focus, blend)
 	var height := tan(pitch) * follow_distance + 0.65
 	var offset := Vector3(sin(yaw) * follow_distance, height, cos(yaw) * follow_distance)

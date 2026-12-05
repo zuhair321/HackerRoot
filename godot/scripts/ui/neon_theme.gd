@@ -183,6 +183,7 @@ func _add_profile_card(parent: Control, root: Node) -> void:
 	var portrait_model := CyberCharacter.new()
 	portrait_model.name = "PortraitOperator"
 	portrait_model.archetype = "operator"
+	portrait_model.model_scale = 1.0
 	portrait_world.add_child(portrait_model)
 	var portrait_key := DirectionalLight3D.new()
 	portrait_key.rotation_degrees = Vector3(-28, 32, 0)

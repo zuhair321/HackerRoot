@@ -237,8 +237,16 @@ func _build_ground_and_paths() -> void:
 		_box("ExpansionJoint", Vector3(jx, 0.012, 0), Vector3(0.04, 0.024, 120), joint, false, false)
 		_box("ExpansionJointZ", Vector3(0, 0.012, -24 + float(i) * 8.0), Vector3(130, 0.024, 0.04), joint, false, false)
 
-	var grating := _world_material(Color("#161e32"), 0.45)
-	grating.metallic = 0.75
+	var grating := _world_material(Color("#dbe9f5"), 0.30)
+	grating.albedo_texture = load("res://assets/textures/cyber_steel_albedo.png") as Texture2D
+	grating.roughness_texture = load("res://assets/textures/cyber_steel_roughness.png") as Texture2D
+	grating.normal_texture = load("res://assets/textures/cyber_steel_normal.png") as Texture2D
+	grating.normal_enabled = true
+	grating.normal_scale = 0.12
+	grating.uv1_triplanar = true
+	grating.uv1_world_triplanar = true
+	grating.uv1_scale = Vector3(0.38,0.38,0.38)
+	grating.metallic = 0.56
 	grating.metallic_specular = 0.80
 	for side in [-1.0, 1.0]:
 		_box("GratingEdge", Vector3(side * 5.6, 0.025, 0), Vector3(0.30, 0.04, 124), grating, false, false)
@@ -262,6 +270,8 @@ func _build_ground_and_paths() -> void:
 	var plinth := _world_material(Color("#121a30"), 0.68)
 	plinth.metallic = 0.15
 	plinth.metallic_specular = 0.55
+	plinth.albedo_texture = load("res://assets/textures/wet_pavers_albedo.png") as Texture2D
+	plinth.roughness_texture = load("res://assets/textures/wet_pavers_roughness.png") as Texture2D
 	plinth.normal_texture = load("res://assets/textures/wet_pavers_normal.png") as Texture2D
 	plinth.normal_enabled = true
 	plinth.normal_scale = 0.12
@@ -332,23 +342,31 @@ func _build_landmark_home(origin: Vector3, neon: Color, sign_text: String) -> vo
 	root.name = "ResidentialSafehouse"
 	root.position = origin
 	add_child(root)
-	_world_box(root,"Home Foundation",Vector3(0,0.22,0),Vector3(15.2,0.45,7.8),Color("#3b495e"),true)
-	_world_box(root,"Home Main Floor",Vector3(0,2.45,0),Vector3(14.6,4.4,7.1),Color("#25354d"),true)
-	_world_box(root,"Home Side Wall",Vector3(7.34,2.45,0),Vector3(0.08,4.1,6.8),Color("#18263e"))
+	var home_foundation := _world_box(root,"Home Foundation",Vector3(0,0.22,0),Vector3(15.2,0.45,7.8),Color("#3b495e"),true)
+	home_foundation.material_override = _paver_material(Color("#a8bdd4"),0.34)
+	var home_facade := _world_box(root,"Home Main Floor",Vector3(0,2.45,0),Vector3(14.6,4.4,7.1),Color("#25354d"),true)
+	home_facade.material_override = _facade_material(Color("#9db6d3"),0.16)
+	var home_side := _world_box(root,"Home Side Wall",Vector3(7.34,2.45,0),Vector3(0.08,4.1,6.8),Color("#18263e"))
+	home_side.material_override = _facade_material(Color("#8097b7"),0.16)
 	_world_box(root,"Home Lower Trim",Vector3(0,0.55,3.58),Vector3(14.6,0.18,0.18),Color("#39cde5"),false,true)
 	var left_roof := _world_box(root,"Roof Left",Vector3(-3.25,5.0,0),Vector3(7.6,0.4,8.0),Color("#182a45"))
+	left_roof.material_override = _cyber_steel_material(Color("#a3b7d0"),Color("#193d54"))
 	left_roof.rotation.z = -0.22
 	var right_roof := _world_box(root,"Roof Right",Vector3(3.25,5.0,0),Vector3(7.6,0.4,8.0),Color("#1d3150"))
+	right_roof.material_override = _cyber_steel_material(Color("#9cafc8"),Color("#193d54"))
 	right_roof.rotation.z = 0.22
 	_world_box(root,"Roof Ridge",Vector3(0,5.92,0),Vector3(0.3,0.3,8.15),Color("#41d8ee"),false,true)
 	_world_box(root,"Home Door",Vector3(-1.15,1.48,3.64),Vector3(1.6,2.6,0.18),Color("#182239"))
 	_world_box(root,"Door Insert",Vector3(-1.15,1.55,3.76),Vector3(1.16,2.15,0.06),Color("#ffb466"),false,true)
 	_world_sphere(root,"Door Handle",Vector3(-0.81,1.32,3.81),0.08,Color("#efca76"),true)
 	for x in [-5.35,-3.15,1.55,3.15,5.35]:
-		_world_box(root,"Window Frame",Vector3(x,2.3,3.65),Vector3(1.68,2.0,0.2),Color("#60758c"))
+		var window_frame := _world_box(root,"Window Frame",Vector3(x,2.3,3.65),Vector3(1.68,2.0,0.2),Color("#60758c"))
+		window_frame.material_override = _cyber_steel_material(Color("#b5c7d9"),Color("#273c50"))
 		_world_box(root,"Glowing Window",Vector3(x,2.33,3.77),Vector3(1.37,1.65,0.07),Color("#ffb35c"),false,true)
-		_world_box(root,"Window Mullion",Vector3(x,2.33,3.82),Vector3(0.07,1.65,0.04),Color("#31506a"))
-		_world_box(root,"Window Crossbar",Vector3(x,2.33,3.82),Vector3(1.37,0.06,0.04),Color("#31506a"))
+		var window_mullion := _world_box(root,"Window Mullion",Vector3(x,2.33,3.82),Vector3(0.07,1.65,0.04),Color("#31506a"))
+		window_mullion.material_override = _cyber_steel_material(Color("#89a3bd"),Color("#17354a"))
+		var window_crossbar := _world_box(root,"Window Crossbar",Vector3(x,2.33,3.82),Vector3(1.37,0.06,0.04),Color("#31506a"))
+		window_crossbar.material_override = _cyber_steel_material(Color("#89a3bd"),Color("#17354a"))
 	_world_box(root,"Neon Sign Board",Vector3(0,5.15,4.12),Vector3(11.6,0.88,0.16),Color("#101b31"))
 	_world_box(root,"Neon Sign Edge",Vector3(0,5.15,4.22),Vector3(10.9,0.07,0.05),neon,false,true)
 	_add_3d_sign(root,Vector3(0,4.96,4.34),sign_text,neon,0.44)
@@ -362,9 +380,11 @@ func _build_landmark_home(origin: Vector3, neon: Color, sign_text: String) -> vo
 	entrance_light.light_energy = 4.5
 	entrance_light.omni_range = 11.0
 	root.add_child(entrance_light)
-	_world_box(root,"AC Unit",Vector3(4.4,1.02,3.72),Vector3(1.3,1.1,0.8),Color("#687984"))
+	var ac_unit := _world_box(root,"AC Unit",Vector3(4.4,1.02,3.72),Vector3(1.3,1.1,0.8),Color("#687984"))
+	ac_unit.material_override = _cyber_steel_material(Color("#bfd0df"),Color("#1d4053"))
 	for i in range(5): _world_box(root,"AC Vent",Vector3(3.9+i*0.2,1.02,3.3),Vector3(0.04,0.7,0.04),Color("#344550"))
-	_world_box(root,"Porch Awning",Vector3(-1.15,3.0,4.45),Vector3(3.2,0.18,1.3),Color("#46677b"))
+	var porch_awning := _world_box(root,"Porch Awning",Vector3(-1.15,3.0,4.45),Vector3(3.2,0.18,1.3),Color("#46677b"))
+	porch_awning.material_override = _cyber_steel_material(Color("#b8cadc"),Color("#183d50"))
 	_world_box(root,"Porch Glow",Vector3(-1.15,2.88,4.7),Vector3(2.8,0.04,0.07),neon,false,true)
 	for step in range(3): _world_box(root,"Home Front Step",Vector3(-1.15,0.11+step*0.13,4.55+step*0.4),Vector3(3.0,0.22+step*0.08,0.55),Color("#9c9279"),true)
 
@@ -373,11 +393,15 @@ func _build_landmark_server(origin: Vector3, neon: Color) -> void:
 	root.name = "NexusDataVault"
 	root.position = origin
 	add_child(root)
-	_world_box(root,"Data Vault Foundation",Vector3(0,0.25,0),Vector3(12,0.5,9),Color("#596775"),true)
-	_world_box(root,"Data Vault Rear Wall",Vector3(0,3.3,-4.18),Vector3(11.5,6.0,0.3),Color("#334255"),true)
+	var vault_foundation := _world_box(root,"Data Vault Foundation",Vector3(0,0.25,0),Vector3(12,0.5,9),Color("#596775"),true)
+	vault_foundation.material_override = _paver_material(Color("#a4b7c7"),0.34)
+	var vault_rear := _world_box(root,"Data Vault Rear Wall",Vector3(0,3.3,-4.18),Vector3(11.5,6.0,0.3),Color("#334255"),true)
+	vault_rear.material_override = _facade_material(Color("#a0b5ce"),0.17)
 	_world_box(root,"Vault Glass Side",Vector3(-5.65,3.3,0),Vector3(0.12,5.7,8.0),Color(0.22,0.58,0.62,0.16))
-	_world_box(root,"Data Vault East Wall",Vector3(5.65,3.3,0),Vector3(0.3,6.0,8.4),Color("#334255"),true)
-	_world_box(root,"Vault Roof",Vector3(0,6.42,0),Vector3(12.1,0.28,9.1),Color("#4e6575"))
+	var vault_east := _world_box(root,"Data Vault East Wall",Vector3(5.65,3.3,0),Vector3(0.3,6.0,8.4),Color("#334255"),true)
+	vault_east.material_override = _facade_material(Color("#91a8c1"),0.17)
+	var vault_roof := _world_box(root,"Vault Roof",Vector3(0,6.42,0),Vector3(12.1,0.28,9.1),Color("#4e6575"))
+	vault_roof.material_override = _cyber_steel_material(Color("#a9bfd3"),Color("#1d4555"))
 	_world_box(root,"Vault Front Glass",Vector3(0,3.25,4.3),Vector3(9.9,4.1,0.11),Color(0.16,0.44,0.52,0.24))
 	for window_row in range(2):
 		for window_col in range(4):
@@ -438,8 +462,10 @@ func _build_landmark_server(origin: Vector3, neon: Color) -> void:
 	root.scale = Vector3.ONE*0.78
 	for i in range(3): _world_box(root,"Entrance Step",Vector3(0,0.14+i*0.16,5.0+i*0.42),Vector3(4.5,0.28+i*0.1,0.48),Color("#73848a"),true)
 	# A taller illuminated operations tower rises above the entrance roofline.
-	_world_box(root,"Nexus Tower Upper Floor",Vector3(0,9.45,0.10),Vector3(10.8,5.75,8.6),Color("#182941"),true)
-	_world_box(root,"Nexus Tower Roof",Vector3(0,12.42,0.10),Vector3(11.3,0.24,9.0),Color("#526678"))
+	var tower_facade := _world_box(root,"Nexus Tower Upper Floor",Vector3(0,9.45,0.10),Vector3(10.8,5.75,8.6),Color("#182941"),true)
+	tower_facade.material_override = _facade_material(Color("#91aaca"),0.17)
+	var tower_roof := _world_box(root,"Nexus Tower Roof",Vector3(0,12.42,0.10),Vector3(11.3,0.24,9.0),Color("#526678"))
+	tower_roof.material_override = _cyber_steel_material(Color("#acbed1"),Color("#1d4555"))
 	for side in [-1.0,1.0]:
 		_world_box(root,"Nexus Tower Edge Light",Vector3(side*5.22,9.55,4.48),Vector3(0.09,5.45,0.06),neon,false,true)
 	for row in range(4):
@@ -455,9 +481,6 @@ func _build_landmark_server(origin: Vector3, neon: Color) -> void:
 	_add_3d_sign(root,Vector3(0,12.0,4.65),"NEXUS  /  OPERATIONS",Color("#83edff"),0.28)
 
 func _build_city_wings() -> void:
-	var facade_texture := load("res://assets/textures/academy_facade_albedo.png") as Texture2D
-	var facade_normal := load("res://assets/textures/academy_facade_normal.png") as Texture2D
-	var facade_roughness := load("res://assets/textures/academy_facade_roughness.png") as Texture2D
 	for side in [-1.0,1.0]:
 		var wing := Node3D.new()
 		wing.name = "AcademySideTower"
@@ -465,15 +488,7 @@ func _build_city_wings() -> void:
 		add_child(wing)
 		_world_box(wing,"Side Tower Foundation",Vector3(0,0.26,0),Vector3(9.0,0.52,10.2),Color("#4d6072"),true)
 		var facade := _world_box(wing,"Side Tower Facade",Vector3(0,7.1,0),Vector3(8.5,13.7,9.5),Color.WHITE,true)
-		var facade_material := _world_material(Color("#a9c4e7"),0.58)
-		facade_material.albedo_texture = facade_texture
-		facade_material.normal_texture = facade_normal
-		facade_material.normal_enabled = true
-		facade_material.normal_scale = 0.18
-		facade_material.roughness_texture = facade_roughness
-		facade_material.uv1_triplanar = true
-		facade_material.uv1_world_triplanar = true
-		facade_material.uv1_scale = Vector3(0.12,0.12,0.12)
+		var facade_material := _facade_material(Color("#a9c4e7"),0.12)
 		facade.material_override = facade_material
 		_world_box(wing,"Tower Crown",Vector3(0,14.05,0),Vector3(9.1,0.38,10.0),Color("#405774"))
 		_world_box(wing,"Tower Roof Neon",Vector3(0,13.83,4.77),Vector3(8.2,0.07,0.08),CYAN if side < 0.0 else MAGENTA,false,true)
@@ -489,20 +504,28 @@ func _build_landmark_station(origin: Vector3, neon: Color) -> void:
 	root.name = "NightlineTransit"
 	root.position = origin
 	add_child(root)
-	_world_box(root,"Station Platform",Vector3(0,0.28,1.0),Vector3(19,0.55,7),Color("#68726d"),true)
+	var station_platform := _world_box(root,"Station Platform",Vector3(0,0.28,1.0),Vector3(19,0.55,7),Color("#68726d"),true)
+	station_platform.material_override = _paver_material(Color("#c1c6c1"),0.30)
 	_world_box(root,"Station Platform Edge",Vector3(0,0.6,-2.58),Vector3(18,0.08,0.12),neon,false,true)
-	_world_box(root,"Station Back Wall",Vector3(0,2.7,-4.4),Vector3(17,5.0,0.45),Color("#4d5d66"),true)
-	_world_box(root,"Station Roof",Vector3(0,5.5,-1.9),Vector3(18,0.35,5.2),Color("#384e5d"))
+	var station_wall := _world_box(root,"Station Back Wall",Vector3(0,2.7,-4.4),Vector3(17,5.0,0.45),Color("#4d5d66"),true)
+	station_wall.material_override = _facade_material(Color("#a2b7c9"),0.16)
+	var station_roof := _world_box(root,"Station Roof",Vector3(0,5.5,-1.9),Vector3(18,0.35,5.2),Color("#384e5d"))
+	station_roof.material_override = _cyber_steel_material(Color("#9db4c8"),Color("#193d54"))
 	for x in [-7.0,-3.5,0.0,3.5,7.0]:
-		_world_box(root,"Station Column",Vector3(x,2.65,-2.2),Vector3(0.34,5.0,0.34),Color("#a3aaa0"),true)
+		var column := _world_box(root,"Station Column",Vector3(x,2.65,-2.2),Vector3(0.34,5.0,0.34),Color("#a3aaa0"),true)
+		column.material_override = _cyber_steel_material(Color("#d1dbe4"),Color("#294758"))
 		_world_box(root,"Station Platform Light",Vector3(x,5.25,-2.0),Vector3(1.9,0.08,0.45),neon,false,true)
 	for x in [-5.4,0,5.4]:
-		_world_box(root,"Arrival Screen",Vector3(x,3.5,-4.15),Vector3(2.5,1.2,0.12),Color("#152a37"))
-		_world_box(root,"Arrival Display",Vector3(x,3.55,-4.24),Vector3(2.0,0.72,0.04),Color("#43d4c3"),false,true)
-	_world_box(root,"Station Bench",Vector3(0,0.82,0.0),Vector3(5.0,0.18,0.65),Color("#875c55"))
-	_world_box(root,"Bench Legs",Vector3(0,0.46,0.0),Vector3(4.5,0.65,0.16),Color("#49555b"))
+		var arrival_frame := _world_box(root,"Arrival Screen",Vector3(x,3.5,-4.15),Vector3(2.5,1.2,0.12),Color("#152a37"))
+		arrival_frame.material_override = _cyber_steel_material(Color("#a8bfd4"),Color("#173d52"))
+		_add_textured_screen(root,"ArrivalDisplay",Vector3(x,3.55,-4.24),Vector2(1.28,0.96),_screen_material("res://assets/billboard_screen_64x48.png",Color("#a5f5ff"),true))
+	var station_bench := _world_box(root,"Station Bench",Vector3(0,0.82,0.0),Vector3(5.0,0.18,0.65),Color("#875c55"))
+	station_bench.material_override = _facade_material(Color("#c3a99b"),0.24)
+	var bench_legs := _world_box(root,"Bench Legs",Vector3(0,0.46,0.0),Vector3(4.5,0.65,0.16),Color("#49555b"))
+	bench_legs.material_override = _cyber_steel_material(Color("#bac9d5"),Color("#193c50"))
 	for x in [-8.5,8.5]:
-		_world_cylinder(root,"Station Sign Post",Vector3(x,3.5,-3.0),0.11,0.15,7.0,Color("#cf9d66"))
+		var sign_post := _world_cylinder(root,"Station Sign Post",Vector3(x,3.5,-3.0),0.11,0.15,7.0,Color("#cf9d66"))
+		sign_post.material_override = _cyber_steel_material(Color("#f0d7ad"),Color("#62eaff"))
 	_world_box(root,"Station Neon Name",Vector3(0,6.0,-4.12),Vector3(8.4,0.7,0.16),Color("#152638"))
 	_add_3d_sign(root,Vector3(0,5.88,-4.24),"NIGHTLINE  /  PLATFORM 03",neon,0.46)
 
@@ -519,6 +542,82 @@ func _add_3d_sign(parent: Node3D, pos: Vector3, text: String, tint: Color, size:
 	label.scale = Vector3.ONE*size
 	parent.add_child(label)
 
+func _screen_material(texture_path: String, tint: Color = Color.WHITE, pixel_art: bool = false) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = load(texture_path) as Texture2D
+	material.albedo_color = tint
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.emission_enabled = true
+	material.emission = tint
+	material.emission_energy_multiplier = 0.38
+	material.roughness = 0.42
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST if pixel_art else BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	return material
+
+func _cyber_steel_material(tint: Color, accent: Color) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = load("res://assets/textures/cyber_steel_albedo.png") as Texture2D
+	material.albedo_color = tint
+	material.roughness_texture = load("res://assets/textures/cyber_steel_roughness.png") as Texture2D
+	material.normal_texture = load("res://assets/textures/cyber_steel_normal.png") as Texture2D
+	material.normal_enabled = true
+	material.normal_scale = 0.14
+	material.metallic = 0.48
+	material.roughness = 0.34
+	material.metallic_specular = 0.75
+	material.emission_enabled = true
+	material.emission = accent.darkened(0.25)
+	material.emission_energy_multiplier = 0.38
+	return material
+
+func _facade_material(tint: Color, scale: float) -> StandardMaterial3D:
+	var material := _world_material(tint,0.62)
+	material.albedo_texture = load("res://assets/textures/academy_facade_albedo.png") as Texture2D
+	material.normal_texture = load("res://assets/textures/academy_facade_normal.png") as Texture2D
+	material.normal_enabled = true
+	material.normal_scale = 0.16
+	material.roughness_texture = load("res://assets/textures/academy_facade_roughness.png") as Texture2D
+	material.uv1_triplanar = true
+	material.uv1_world_triplanar = true
+	material.uv1_scale = Vector3.ONE * scale
+	return material
+
+func _paver_material(tint: Color, scale: float) -> StandardMaterial3D:
+	var material := _world_material(tint,0.78)
+	material.albedo_texture = load("res://assets/textures/wet_pavers_albedo.png") as Texture2D
+	material.normal_texture = load("res://assets/textures/wet_pavers_normal.png") as Texture2D
+	material.normal_enabled = true
+	material.normal_scale = 0.28
+	material.roughness_texture = load("res://assets/textures/wet_pavers_roughness.png") as Texture2D
+	material.uv1_triplanar = true
+	material.uv1_world_triplanar = true
+	material.uv1_scale = Vector3.ONE * scale
+	return material
+
+func _apply_cyber_steel(instance: Node3D, tint: Color, accent: Color) -> void:
+	var mesh_nodes: Array[MeshInstance3D] = []
+	if instance is MeshInstance3D:
+		mesh_nodes.append(instance as MeshInstance3D)
+	for node in instance.find_children("*","MeshInstance3D",true,false):
+		mesh_nodes.append(node as MeshInstance3D)
+	for mesh_instance in mesh_nodes:
+		if not is_instance_valid(mesh_instance.mesh):
+			continue
+		for surface in range(mesh_instance.mesh.get_surface_count()):
+			mesh_instance.set_surface_override_material(surface,_cyber_steel_material(tint,accent))
+
+func _add_textured_screen(parent: Node3D, node_name: String, pos: Vector3, size: Vector2, material: Material) -> MeshInstance3D:
+	var mesh := QuadMesh.new()
+	mesh.size = size
+	var screen := MeshInstance3D.new()
+	screen.name = node_name
+	screen.mesh = mesh
+	screen.position = pos
+	screen.material_override = material
+	screen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(screen)
+	return screen
+
 func _build_mentor(pos: Vector3) -> void:
 	var npc := Node3D.new()
 	npc.name = "MentorMara"
@@ -526,14 +625,14 @@ func _build_mentor(pos: Vector3) -> void:
 	# The imported character faces +Z in its bind pose; the player approaches from +Z.
 	npc.rotation.y = 0.0
 	add_child(npc)
-	_world_cylinder(npc,"Mara Shadow",Vector3(0,0.025,0),0.48,0.48,0.03,Color(0.02,0.03,0.06,0.35),16)
+	_world_cylinder(npc,"Mara Shadow",Vector3(0,0.025,0),0.54,0.54,0.03,Color(0.02,0.03,0.06,0.35),16)
 	var packed_character := load("res://assets/models/mara/mara-rigged.glb") as PackedScene
 	if is_instance_valid(packed_character):
 		var character_model := packed_character.instantiate() as Node3D
 		character_model.name = "MaraRiggedModel"
 		# The exported Unity rig has its feet at the origin and a 1.72 m height.
 		character_model.position.y = 0.0
-		character_model.scale = Vector3.ONE
+		character_model.scale = Vector3.ONE * 1.1
 		npc.add_child(character_model)
 		for node in character_model.find_children("*", "MeshInstance3D", true, false):
 			var mesh_instance := node as MeshInstance3D
@@ -550,7 +649,7 @@ func _build_mentor(pos: Vector3) -> void:
 					mesh_instance.set_surface_override_material(surface,material)
 		var mentor_fill := OmniLight3D.new()
 		mentor_fill.name = "MaraWarmFill"
-		mentor_fill.position = Vector3(0,1.35,-0.45)
+		mentor_fill.position = Vector3(0,1.5,-0.45)
 		mentor_fill.light_color = Color("#ffd1a0")
 		mentor_fill.light_energy = 2.0
 		mentor_fill.omni_range = 6.0
@@ -562,7 +661,7 @@ func _build_mentor(pos: Vector3) -> void:
 		_world_sphere(npc,"MentorFallbackHead",Vector3(0,1.75,0),0.27,Color("#d7a18d"))
 	var name_tag := Label3D.new()
 	name_tag.text = "MARA  /  MENTOR"
-	name_tag.position = Vector3(0,2.08,0)
+	name_tag.position = Vector3(0,2.25,0)
 	name_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	name_tag.font_size = 38
 	name_tag.modulate = Color("#bdffe7")
@@ -576,12 +675,15 @@ func _build_street_console(pos: Vector3) -> void:
 	add_child(kiosk)
 	for side in [-1.0,1.0]:
 		var desk_x: float = side * 1.0
-		_world_box(kiosk,"HardwareWorktop",Vector3(desk_x,0.70,0.10),Vector3(1.62,0.10,0.92),Color("#233346"))
+		var worktop := _world_box(kiosk,"HardwareWorktop",Vector3(desk_x,0.70,0.10),Vector3(1.62,0.10,0.92),Color("#233346"))
+		worktop.material_override = _cyber_steel_material(Color("#b5c9dc"),Color("#173d52"))
 		_world_box(kiosk,"HardwareDeskNeonEdge",Vector3(desk_x,0.75,0.57),Vector3(1.52,0.035,0.035),CYAN,false,true)
 		for leg_x in [-0.70,0.70]:
 			for leg_z in [-0.34,0.34]:
-				_world_box(kiosk,"HardwareDeskLeg",Vector3(desk_x+leg_x,0.36,0.10+leg_z),Vector3(0.065,0.68,0.065),Color("#263649"))
-	_world_cylinder(kiosk,"WorkstationBase",Vector3(0,0.14,0),0.56,0.70,0.24,Color("#253a4c"),16)
+				var desk_leg := _world_box(kiosk,"HardwareDeskLeg",Vector3(desk_x+leg_x,0.36,0.10+leg_z),Vector3(0.065,0.68,0.065),Color("#263649"))
+				desk_leg.material_override = _cyber_steel_material(Color("#98aec6"),Color("#17374b"))
+	var workstation_base := _world_cylinder(kiosk,"WorkstationBase",Vector3(0,0.14,0),0.56,0.70,0.24,Color("#253a4c"),16)
+	workstation_base.material_override = _cyber_steel_material(Color("#a2b8ce"),Color("#17374b"))
 	var projector := HOLO_PROJECTOR.instantiate() as Node3D
 	projector.name = "HolographicWorkstation"
 	for variant in projector.get_children():
@@ -604,16 +706,20 @@ func _build_training_gate(pos: Vector3) -> void:
 	gate.rotation.y = PI # Its sign panel faces back down the plaza.
 	add_child(gate)
 	var frame := Color("#e94edb")
-	_world_box(gate,"Training Gate Backplate",Vector3(0,1.75,0),Vector3(4.8,3.5,0.34),Color("#10182e"),true)
+	var gate_backplate := _world_box(gate,"Training Gate Backplate",Vector3(0,1.75,0),Vector3(4.8,3.5,0.34),Color("#10182e"),true)
+	gate_backplate.material_override = _cyber_steel_material(Color("#829bb9"),Color("#321c50"))
 	_world_box(gate,"Training Gate Header",Vector3(0,3.62,-0.2),Vector3(5.15,0.14,0.12),frame,false,true)
 	_world_box(gate,"Training Gate Left Rail",Vector3(-2.48,1.8,-0.2),Vector3(0.14,3.65,0.12),frame,false,true)
 	_world_box(gate,"Training Gate Right Rail",Vector3(2.48,1.8,-0.2),Vector3(0.14,3.65,0.12),frame,false,true)
-	_world_box(gate,"Training Gate Base",Vector3(0,0.16,-0.18),Vector3(5.15,0.22,0.64),Color("#5c3c72"),true)
+	var gate_base := _world_box(gate,"Training Gate Base",Vector3(0,0.16,-0.18),Vector3(5.15,0.22,0.64),Color("#5c3c72"),true)
+	gate_base.material_override = _cyber_steel_material(Color("#bc9fc6"),Color("#753c88"))
 	_world_box(gate,"Training Gate Screen",Vector3(0,2.2,-0.22),Vector3(3.8,1.72,0.08),Color("#281239"),false,true)
+	var training_screen := _add_textured_screen(gate,"TrainingHologramDisplay",Vector3(0,2.18,-0.275),Vector2(3.0,1.5),_screen_material("res://assets/textures/hologram_screen.png",Color("#9df7ff")))
+	training_screen.rotation.y = PI
 	var title := Label3D.new()
 	title.name = "Training Zone Sign"
 	title.text = "TRAINING\nZONE  //  01"
-	title.position = Vector3(0,2.17,-0.31)
+	title.position = Vector3(0,3.0,-0.31)
 	title.rotation.y = PI # Label3D's text plane faces -Z by default.
 	title.font_size = 72
 	title.line_spacing = -8.0
@@ -668,7 +774,8 @@ func _build_foliage() -> void:
 		planter.name = "AcademyPlanter"
 		planter.position = Vector3(side * 8.2, 0.0, -5.0)
 		add_child(planter)
-		_world_box(planter,"PlanterBody",Vector3(0,0.32,0),Vector3(3.4,0.64,1.55),Color("#344459"),true)
+		var planter_body := _world_box(planter,"PlanterBody",Vector3(0,0.32,0),Vector3(3.4,0.64,1.55),Color("#344459"),true)
+		planter_body.material_override = _cyber_steel_material(Color("#a0b2c8"),Color("#18394b"))
 		_world_box(planter,"PlanterNeonTrim",Vector3(0,0.62,0.79),Vector3(3.15,0.06,0.045),CYAN,false,true)
 		for shrub in range(5):
 			var sx := -1.2 + float(shrub) * 0.6
@@ -705,14 +812,16 @@ func _build_side_network_nodes() -> void:
 			planter.name = "SideGarden_%s_%d" % ["East" if side > 0.0 else "West",row]
 			planter.position = Vector3(side*8.8,0.0,z)
 			add_child(planter)
-			_world_box(planter,"GardenRaisedBed",Vector3.ZERO,Vector3(3.5,0.64,2.05),Color("#2a3b52"),true)
+			var garden_bed := _world_box(planter,"GardenRaisedBed",Vector3.ZERO,Vector3(3.5,0.64,2.05),Color("#2a3b52"),true)
+			garden_bed.material_override = _cyber_steel_material(Color("#9fb4cd"),Color("#12394b"))
 			_world_box(planter,"GardenLightRail",Vector3(0,0.34,1.04),Vector3(3.2,0.055,0.045),TEAL,false,true)
 			for bush in range(4):
 				var bx := -1.1+float(bush)*0.72
 				var leaf := Color("#d34eae") if (row+bush+int(side)) % 3 == 0 else Color("#42a68f")
 				_add_foliage_lump(planter,"GardenCanopy",Vector3(bx,0.96,0.0),Vector3(0.54,0.42,0.5),leaf)
 			if row == 0:
-				_world_box(planter,"GardenServicePanel",Vector3(side*1.25,1.0,-0.82),Vector3(0.34,0.8,0.12),Color("#18283b"))
+				var service_panel := _world_box(planter,"GardenServicePanel",Vector3(side*1.25,1.0,-0.82),Vector3(0.34,0.8,0.12),Color("#18283b"))
+				service_panel.material_override = _cyber_steel_material(Color("#a5bbd2"),Color("#173d53"))
 				_world_box(planter,"GardenServicePanelGlow",Vector3(side*1.25,1.15,-0.89),Vector3(0.19,0.08,0.03),Color("#59e9ff"),false,true)
 
 func _build_side_signage() -> void:
@@ -727,13 +836,17 @@ func _build_side_signage() -> void:
 		pylon.name = board_data.name
 		pylon.position = Vector3(side*8.8,0.0,-1.5)
 		add_child(pylon)
-		_world_box(pylon,"PylonFoot",Vector3(0,0.18,0),Vector3(1.72,0.36,0.82),Color("#202e45"),true)
-		_world_box(pylon,"PylonScreenFrame",Vector3(0,1.98,0),Vector3(1.52,3.18,0.28),Color("#101a2c"))
+		var pylon_foot := _world_box(pylon,"PylonFoot",Vector3(0,0.18,0),Vector3(1.72,0.36,0.82),Color("#202e45"),true)
+		pylon_foot.material_override = _cyber_steel_material(Color("#dbe8f4"),tint)
+		var pylon_frame := _world_box(pylon,"PylonScreenFrame",Vector3(0,1.98,0),Vector3(1.52,3.18,0.28),Color("#101a2c"))
+		pylon_frame.material_override = _cyber_steel_material(Color("#dbe8f4"),tint)
 		_world_box(pylon,"PylonScreenFace",Vector3(0,1.98,0.155),Vector3(1.27,2.88,0.045),Color("#12253b"),false,true)
 		_world_box(pylon,"PylonEdgeLight",Vector3(-0.68,1.98,0.19),Vector3(0.035,2.92,0.025),tint,false,true)
 		_world_box(pylon,"PylonTopLight",Vector3(0,3.56,0.19),Vector3(1.22,0.045,0.025),tint,false,true)
-		_add_3d_sign(pylon,Vector3(0,2.18,0.20),board_data.title,tint,0.13)
-		_add_3d_sign(pylon,Vector3(0,1.56,0.20),board_data.sub,Color("#b4cce5"),0.085)
+		_add_3d_sign(pylon,Vector3(0,2.70,0.20),board_data.title,tint,0.13)
+		var pylon_screen := _add_textured_screen(pylon,"PylonBillboard",Vector3(0,1.77,0.205),Vector2(1.0,0.75),_screen_material("res://assets/billboard_screen_64x48.png",tint,true))
+		pylon_screen.name = "PylonBillboard_%s" % pylon.name
+		_add_3d_sign(pylon,Vector3(0,1.15,0.20),board_data.sub,Color("#b4cce5"),0.065)
 		for led in range(3):
 			_world_box(pylon,"PylonStatusLED",Vector3(-0.34+float(led)*0.34,0.54,0.44),Vector3(0.18,0.055,0.025),tint,false,true)
 
@@ -907,6 +1020,8 @@ func _spawn_kit_model(parent: Node3D, path: String, node_name: String, pos: Vect
 	instance.rotation_degrees = rot
 	instance.scale = scl
 	parent.add_child(instance)
+	if _accent != Color.WHITE:
+		_apply_cyber_steel(instance,Color("#dbe8f4") if _color == Color.WHITE else _color,_accent)
 	return instance
 
 func _spawn_static_model_instances(parent: Node3D, path: String, node_name: String, transforms: Array[Transform3D]) -> void:

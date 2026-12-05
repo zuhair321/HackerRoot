@@ -11,7 +11,7 @@ const CHARACTER_SCENE := "res://assets/models/cyborg/cyborg-rigged.glb"
 @export var idle_anim := "walk"
 @export var walk_anim := "walk"
 @export var run_anim := "run"
-@export_range(0.5, 3.0, 0.1) var model_scale := 1.0
+@export_range(0.5, 3.0, 0.1) var model_scale := 1.1
 @export_range(-2.0, 2.0, 0.1) var model_vertical_offset := 0.0
 @export_range(0.5, 3.0, 0.1) var anim_speed_multiplier := 1.0
 @export_range(0.0, 0.5, 0.01) var hip_sway_amount := 0.06
@@ -60,16 +60,16 @@ var _right_shoulder: Node3D
 func _ready() -> void:
 	rotation.y = PI # The cyborg asset faces +Z; Godot forward is -Z.
 	var capsule := CapsuleShape3D.new()
-	capsule.radius = 0.32
-	capsule.height = 1.82
+	capsule.radius = 0.35
+	capsule.height = 1.98
 	var collision := CollisionShape3D.new()
 	collision.shape = capsule
-	collision.position = Vector3(0, 0.91, 0)
+	collision.position = Vector3(0, 0.99, 0)
 	add_child(collision)
 	_build_model()
 	var character_fill := OmniLight3D.new()
 	character_fill.name = "CyborgReadabilityFill"
-	character_fill.position = Vector3(0.0, 1.45, -0.15)
+	character_fill.position = Vector3(0.0, 1.55, -0.15)
 	character_fill.light_color = Color("#65b8ff")
 	character_fill.light_energy = 7.0
 	character_fill.omni_range = 8.0
