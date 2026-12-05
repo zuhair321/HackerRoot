@@ -122,10 +122,6 @@ func _replace_legacy_copy() -> void:
 			label.text = label.text.replace("NEON HARBOR", "HALDEN PLAZA")
 		if label.text == "James":
 			label.text = "Mara"
-		elif label.text.contains("MIRA"):
-			label.text = label.text.replace("MIRA", "MARA")
-		elif label.text.contains("James"):
-			label.text = label.text.replace("James", "Mara")
 
 func _add_reference_hud() -> void:
 	var root := get_parent()

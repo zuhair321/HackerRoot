@@ -1,6 +1,11 @@
 extends Node3D
 
 const SAVE_PATH := "user://hacker_root_save.json"
+const CYAN := Color("#41eaff")
+const MAGENTA := Color("#f24cd8")
+const TEAL := Color("#4cf2cf")
+const AMBER := Color("#ffb952")
+const VIOLET := Color("#9364ff")
 const MISSION_TASKS := [
 	{"id": "whoami", "command": "whoami", "title": "Confirm your user identity", "learn": "whoami prints the account active in this simulated Linux session."},
 	{"id": "pwd", "command": "pwd", "title": "Find your current directory", "learn": "pwd means print working directory. Paths tell programs where to find files."},
@@ -16,14 +21,12 @@ const OUTFITS := ["Street Runner", "Network Tech", "Ghost Operative"]
 const HEAD_STYLES := ["Holo Visor", "Street Hair", "Signal Hood"]
 const DAY_PALETTES := [Color("#f2c98d"), Color("#c58be8"), Color("#76d5ed"), Color("#ffab73"), Color("#ed7798"), Color("#ff6828"), Color("#4b9cff"), Color("#bd79ff"), Color("#40d9c0"), Color("#dfebf6"), Color("#ff5d7d")]
 
-const CyberCharacter := preload("res://models/cyber_kit/Character/Character.gltf")
-
-const KIT_PLATFORMS := "res://models/cyber_kit/Platforms/"
+const KIT_PLATFORMS := "res://assets/models/cyber_kit/Platforms/"
 const KIT_PICKUPS := "res://assets/models/cyber_kit/Pickups and Objects/"
+const ENVIRONMENT_MODELS := "res://assets/models/environment/"
 
-const CYBER_DRONE := preload("res://models/freegameui/cyber_drone/cyber-drone-kit.glb")
-const HOLO_PROJECTOR := preload("res://models/freegameui/hologram_projector/cyber-hologram-projector-kit.glb")
-const CYBER_CITY := preload("res://models/cyberpunk_city/Cyberpunk_City_Free.gltf")
+const CYBER_DRONE := preload("res://assets/models/freegameui/cyber_drone/cyber-drone-kit.glb")
+const HOLO_PROJECTOR := preload("res://assets/models/freegameui/hologram_projector/cyber-hologram-projector-kit.glb")
 
 const AUDIO_RAIN := "res://assets/audio/rain_loop.wav"
 const AUDIO_TYPING := "res://assets/audio/terminal_type.wav"
@@ -48,7 +51,7 @@ func _init_audio() -> void:
 	for key in paths.keys():
 		var player := AudioStreamPlayer.new()
 		player.name = "Audio_" + key
-		var res := load(paths[key])
+		var res: Resource = load(paths[key]) if ResourceLoader.exists(paths[key]) else null
 		if is_instance_valid(res):
 			player.stream = res
 			player.autoplay = false
@@ -57,18 +60,18 @@ func _init_audio() -> void:
 		_audio_players[key] = player
 
 func play_audio(name: String) -> void:
-	var player := _audio_players.get(name)
+	var player: AudioStreamPlayer = _audio_players.get(name) as AudioStreamPlayer
 	if is_instance_valid(player):
 		player.stop()
 		player.play()
 
 func stop_audio(name: String) -> void:
-	var player := _audio_players.get(name)
+	var player: AudioStreamPlayer = _audio_players.get(name) as AudioStreamPlayer
 	if is_instance_valid(player):
 		player.stop()
 
 func set_audio_volume(name: String, volume: float) -> void:
-	var player := _audio_players.get(name)
+	var player: AudioStreamPlayer = _audio_players.get(name) as AudioStreamPlayer
 	if is_instance_valid(player):
 		player.volume_db = volume
 
@@ -139,6 +142,7 @@ var mission_summary: Label
 var mission_header: Label
 var dialogue_panel: PanelContainer
 var marker: Node3D
+var recon_drone: Node3D
 var toast_panel: PanelContainer
 var toast_label: Label
 var world_environment: WorldEnvironment
@@ -174,371 +178,42 @@ func _ready() -> void:
 	add_child(player)
 	player.active = true
 	_build_world()
+	_batch_static_boxes_under(self)
 	_build_interface()
 	_load_save()
 	_show_title()
 	_init_audio()
 
 func _build_world() -> void:
-	var environment := Environment.new()
-	environment.background_mode = Environment.BG_SKY
-	var sky := Sky.new()
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color("#020308")
-	sky_mat.sky_horizon_color = Color("#0e142a")
-	sky_mat.sky_curve = 0.15
-	sky_mat.ground_bottom_color = Color("#010206")
-	sky_mat.ground_horizon_color = Color("#0a0e22")
-	sky_mat.sun_angle_max = 1.0
-	sky_mat.use_debanding = true
-	sky.sky_material = sky_mat
-	environment.sky = sky
-	environment.background_energy_multiplier = 0.40
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_sky_contribution = 0.25
-	environment.ambient_light_color = Color("#0a1026")
-	environment.ambient_light_energy = 0.12
-	environment.tonemap_mode = Environment.TONE_MAPPER_ACES
-	environment.tonemap_exposure = 0.88
-	environment.tonemap_white = 2.20
-	environment.fog_enabled = true
-	environment.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-	environment.fog_light_color = Color("#0c1026")
-	environment.fog_light_energy = 0.70
-	environment.fog_density = 0.0065
-	environment.fog_sky_affect = 0.25
-	environment.fog_height = 5.0
-	environment.fog_height_density = 0.45
-	environment.glow_enabled = true
-	environment.glow_intensity = 0.55
-	environment.glow_bloom = 0.14
-	environment.glow_hdr_threshold = 0.75
-	environment.glow_hdr_scale = 1.35
-	environment.ssao_enabled = true
-	environment.ssao_radius = 1.4
-	environment.ssao_intensity = 1.1
-	environment.ssao_power = 1.1
-	environment.ssil_enabled = true
-	environment.ssil_radius = 3.0
-	environment.ssil_intensity = 0.55
-	environment.ssr_enabled = true
-	environment.ssr_max_steps = 12
-	environment.volumetric_fog_enabled = true
-
-	var we := WorldEnvironment.new()
-	we.environment = env
-	add_child(we)
-
-	var moon := DirectionalLight3D.new()
-	moon.name = "Moonlight"
-	moon.rotation_degrees = Vector3(-55, -30, 0)
-	moon.light_color = Color("#8aa8ff")
-	moon.light_energy = 0.22
-	moon.shadow_enabled = true
-	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	moon.directional_shadow_max_distance = 60.0
-	add_child(moon)
-
-	var fill := OmniLight3D.new()
-	fill.name = "SkyFill"
-	fill.position = Vector3(0, 16, 0)
-	fill.light_color = Color("#1d2e5a")
-	fill.light_energy = 0.08
-	fill.omni_range = 90.0
-	fill.shadow_enabled = false
-	add_child(fill)
-
-	var lamp_positions := [
-		Vector3(-7.5, 3.4, 6.0), Vector3(7.5, 3.4, 6.0),
-		Vector3(-7.5, 3.4, -2.0), Vector3(7.5, 3.4, -2.0),
-		Vector3(-7.5, 3.4, -10.0), Vector3(7.5, 3.4, -10.0),
-		Vector3(-7.5, 3.4, -18.0), Vector3(7.5, 3.4, -18.0),
-	]
-	for lp in lamp_positions:
-		var lamp := OmniLight3D.new()
-		lamp.name = "StreetLamp"
-		lamp.position = Vector3(lp.x, 3.5, lp.z)
-		lamp.light_color = Color("#4fd1ff")
-		lamp.light_energy = 2.8
-		lamp.omni_range = 8.5
-		lamp.shadow_enabled = true
-		add_child(lamp)
-
-	var spot := SpotLight3D.new()
-	spot.name = "AcademySpot"
-	spot.position = Vector3(0, 5.2, -12.8)
-	spot.rotation_degrees = Vector3(-72, 0, 0)
-	spot.light_color = Color("#ffb86e")
-	spot.light_energy = 5.0
-	spot.spot_range = 16.0
-	spot.spot_angle = 48.0
-	spot.shadow_enabled = true
-	add_child(spot)
-
-	var signs := [
-		{"pos": Vector3(0, 5.4, -12.4), "color": Color("#ff54d2"), "size": Vector3(7.0, 0.04, 2.2)},
-		{"pos": Vector3(-13.0, 3.8, 0.6), "color": Color("#ff54d2"), "size": Vector3(4.6, 0.04, 1.4)},
-		{"pos": Vector3(10.4, 3.8, -10.6), "color": Color("#46ecd2"), "size": Vector3(4.2, 0.04, 1.2)},
-		{"pos": Vector3(-19.4, 4.0, -8.8), "color": Color("#38c6ff"), "size": Vector3(4.0, 0.04, 1.2)},
-	]
-	for sp in signs:
-		var sign := _box("NeonSign", sp.pos, sp.size, _glow_mat(sp.color, 1.3))
-		add_child(sign)
-		var sg := OmniLight3D.new()
-		sg.position = sp.pos
-		sg.light_color = sp.color
-		sg.light_energy = 1.8
-		sg.omni_range = 10.0
-		add_child(sg)
-
-	for i in range(-5, 6):
-		var lz := -18 + i * 3.0
-		if lz > 8:
-			continue
-		for side in [-1.0, 1.0]:
-			var cl := OmniLight3D.new()
-			cl.position = Vector3(side * 5.6, 0.35, lz)
-			cl.light_color = Color("#1fe0ff")
-			cl.light_energy = 0.6
-			cl.omni_range = 2.8
-			add_child(cl)
-
-	var probe := ReflectionProbe.new()
-	probe.name = "PlazaReflection"
-	probe.position = Vector3(0, 1.2, -6.0)
-	probe.size = Vector3(110.0, 12.0, 104.0)
-	probe.intensity = 0.95
-	probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR
-	probe.ambient_color = Color("#0c122e")
-	probe.ambient_color_energy = 0.45
-	probe.box_projection = true
-	probe.update_mode = ReflectionProbe.UPDATE_ONCE
-	probe.extents = Vector3(55.0, 6.0, 52.0)
-	add_child(probe)
-	probe.update()
-
-	_build_rain()
-	_build_horizon_city()
-	_build_data_motes()
-
-func _build_rain() -> void:
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.6, 0.9, 1.0, 0.42)
-	mat.emission_enabled = true
-	mat.emission = Color("#4ad9ff")
-	mat.emission_energy_multiplier = 0.85
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-
-	var mesh := QuadMesh.new()
-	mesh.size = Vector2(0.014, 0.32)
-	mesh.material = mat
-
-	var proc := ParticleProcessMaterial.new()
-	proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	proc.emission_box_extents = Vector3(28, 9, 28)
-	proc.direction = Vector3(0.08, -1.0, 0.03)
-	proc.spread = 4.0
-	proc.initial_velocity_min = 13.0
-	proc.initial_velocity_max = 18.0
-	proc.gravity = Vector3(0, -0.8, 0)
-
-	_rain = GPUParticles3D.new()
-	_rain.name = "NeonRain"
-	_rain.amount = 220
-	_rain.lifetime = 2.0
-	_rain.explosiveness = 0.0
-	_rain.randomness = 0.95
-	_rain.process_material = proc
-	_rain.draw_pass_1 = mesh
-	_rain.emitting = true
-	add_child(_rain)
-
-func _update_rain() -> void:
-	if is_instance_valid(_rain):
-		var pulse = 0.8 + sin(_clock * 2.0) * 0.2
-		_rain.amount = int(220 * pulse)
-
-func _build_data_motes() -> void:
-	var colors := [_glow_mat(CYAN, 1.6), _glow_mat(MAGENTA, 1.5), _glow_mat(AMBER, 1.4)]
-	for i in range(32):
-		var x := -16.0 + float(i % 8) * 4.6
-		var z := -15.0 + float(i / 8) * 7.8
-		var y := 1.0 + float(i % 6) * 0.7
-		var mote := _sphere("DataMote", Vector3(x, y, z), 0.05, colors[i % 3])
-		add_child(mote)
-		_motes.append({"node": mote, "base_y": y, "phase": float(i) * 0.75})
-
-func _update_motes(delta: float) -> void:
-	for entry in _motes:
-		if not is_instance_valid(entry.node):
-			continue
-		entry.node.position.y = entry.base_y + sin(_clock * 1.5 + entry.phase) * 0.15
-
-func _build_horizon_city() -> void:
-	var shell := _material("horizon_shell", Color("#0a1226"), 0.60, 0.35)
-	var trim := _material("horizon_trim", Color("#1a243c"), 0.35, 0.72)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 4481
-	var x_positions := [-56.0, -28.0, 0.0, 28.0, 56.0]
-	var window_colors := [_glow_mat(Color("#2cb8ea"), 0.55), _glow_mat(Color("#9e4ae8"), 0.52), _glow_mat(Color("#ffaa4e"), 0.45)]
-	for index in x_positions.size():
-		var x := x_positions[index]
-		var height := rng.randf_range(28.0, 44.0)
-		var width := rng.randf_range(7.0, 10.0)
-		var depth := rng.randf_range(7.0, 9.5)
-		var z := -78.0 - rng.randf_range(0.0, 20.0)
-		var tower := _box("HorizonTower", Vector3(x, height * 0.5, z), Vector3(width, height, depth), shell)
-		add_child(tower)
-		var upper := _box("HorizonUpper", Vector3(x, height + 2.4, z), Vector3(width * 0.62, 4.8, depth * 0.62), trim)
-		add_child(upper)
-		var crown_col := CYAN if index % 3 == 0 else (MAGENTA if index % 3 == 1 else TEAL)
-		var crown := _box("HorizonCrown", Vector3(x, height + 4.88, z), Vector3(width * 0.56, 0.09, depth * 0.56), _glow_mat(crown_col, 1.1))
-		add_child(crown)
-		var front_z := z + depth * 0.5 + 0.03
-		var windows := []
-		var columns := maxi(2, int(width / 2.2))
-		var rows := mini(10, int(height / 3.2))
-		for row in range(rows):
-			for col in range(columns):
-				if rng.randf() > 0.30:
-					var wx := x + (float(col) - float(columns - 1) * 0.5) * (width / float(columns))
-					var wy := 3.6 + float(row) * (height - 5.6) / float(maxi(1, rows - 1))
-					windows.append(Vector3(wx, wy, front_z))
-		_add_window_multimesh("HorizonWindows", windows, Vector3(0.50, 0.30, 0.035), window_colors[index % window_colors.size()])
-
-	var moon_mesh := SphereMesh.new()
-	moon_mesh.radius = 0.5
-	moon_mesh.height = 1.0
-	moon_mesh.radial_segments = 32
-	moon_mesh.rings = 20
-	var moon := MeshInstance3D.new()
-	moon.name = "CityMoon"
-	moon.mesh = moon_mesh
-	moon.position = Vector3(-4, 33, -126)
-	moon.scale = Vector3(14.0, 14.0, 0.55)
-	moon.material_override = _glow_mat(Color("#a882ff"), 1.05)
-	moon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(moon)
-
-func _add_window_multimesh(name: String, points: Array[Vector3], size: Vector3, material: Material) -> void:
-	if points.is_empty():
-		return
-	var source := BoxMesh.new()
-	source.size = size
-	source.material = material
-	var multi := MultiMesh.new()
-	multi.transform_format = MultiMesh.TRANSFORM_3D
-	multi.mesh = source
-	multi.instance_count = points.size()
-	for i in points.size():
-		var t := Transform3D(Basis(), points[i])
-		multi.instance_set_transform(i, t)
-	var mm := MultiMeshInstance3D.new()
-	mm.name = name
-	mm.multimesh = multi
-	add_child(mm)
-
-func _mat(color: Color, roughness: float, emission: Color = Color.BLACK) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color
-	m.roughness = roughness
-	if color.a < 0.99:
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.metallic = 0.0
-	if emission != Color.BLACK:
-		m.emission_enabled = true
-		m.emission = emission
-		m.emission_energy_multiplier = 0.7
-	return m
-
-func _glow_mat(color: Color, energy: float) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color
-	m.roughness = 0.1
-	m.metallic = 0.0
-	m.emission_enabled = true
-	m.emission = color
-	m.emission_energy_multiplier = energy
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	return m
-
-func _box(name: String, pos: Vector3, size: Vector3, material: Material) -> MeshInstance3D:
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	var inst := MeshInstance3D.new()
-	inst.name = name
-	inst.mesh = mesh
-	inst.position = pos
-	inst.material_override = material
-	add_child(inst)
-	return inst
-
-func _sphere(name: String, pos: Vector3, radius: float, material: Material) -> MeshInstance3D:
-	var mesh := SphereMesh.new()
-	mesh.radius = radius
-	mesh.height = radius * 2.0
-	mesh.radial_segments = 12
-	mesh.rings = 8
-	var inst := MeshInstance3D.new()
-	inst.name = name
-	inst.mesh = mesh
-	inst.position = pos
-	inst.material_override = material
-	add_child(inst)
-	return inst
-
-func _cylinder(name: String, pos: Vector3, radius: float, height: float, material: Material, sides: int = 8) -> MeshInstance3D:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = radius
-	mesh.bottom_radius = radius
-	mesh.height = height
-	mesh.radial_segments = sides
-	var inst := MeshInstance3D.new()
-	inst.name = name
-	inst.mesh = mesh
-	inst.position = pos
-	inst.material_override = material
-	add_child(inst)
-	return inst
-
-func _material(name: String, color: Color, roughness: float, metallic: float, emission: Color = Color.BLACK) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color
-	m.roughness = roughness
-	if color.a < 0.99:
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.metallic = metallic
-	if emission != Color.BLACK:
-		m.emission_enabled = true
-		m.emission = emission
-		m.emission_energy_multiplier = 0.7
-	return m
-
-func _spawn_kit_model(parent: Node3D, path: String, p_name: String, pos: Vector3, rot: Vector3, scl: Vector3, col: Color = Color.WHITE, accent: Color = Color.WHITE) -> Node3D:
-	var packed := load(path)
-	if not is_instance_valid(packed):
-		var box := _box("MissingModel_" + p_name, pos, Vector3(1, 1, 1), Color("#ff0000"), true, false)
-		return box
-	var inst := packed.instantiate()
-	inst.name = p_name
-	inst.position = pos
-	inst.rotation = Vector3(rot.x * PI / 180.0, rot.y * PI / 180.0, rot.z * PI / 180.0)
-	inst.scale = scl
-	parent.add_child(inst)
-	return inst
+	_build_ground_and_paths()
+	_build_landmark_home(Vector3(0, 0, -10), CYAN, "HACKER ROOT")
+	_build_landmark_server(Vector3(0, 0, -30), CYAN)
+	_build_city_wings()
+	_build_landmark_station(Vector3(20, 0, -8), TEAL)
+	_build_mentor(Vector3(2.8, 0, -1.8))
+	_build_street_console(Vector3(-3.2, 0, -5.6))
+	_build_training_gate(Vector3(11.3, 0, -11.2))
+	_build_mission_marker()
+	_build_trees_and_bushes()
+	_build_foliage()
 
 func _build_ground_and_paths() -> void:
-	var concrete := _world_material(Color("#0f1424"), 0.72)
+	var concrete := _world_material(Color("#b7c4d8"), 0.30)
+	concrete.albedo_texture = load("res://assets/textures/wet_pavers_albedo.png") as Texture2D
+	concrete.roughness_texture = load("res://assets/textures/wet_pavers_roughness.png") as Texture2D
 	concrete.normal_texture = load("res://assets/textures/wet_pavers_normal.png") as Texture2D
 	concrete.normal_enabled = true
-	concrete.normal_scale = 0.10
+	concrete.normal_scale = 0.28
+	concrete.albedo_color = Color("#e6efff")
+	concrete.metallic = 0.38
+	concrete.emission_enabled = true
+	concrete.emission = Color("#697fae")
+	concrete.emission_energy_multiplier = 1.25
 	concrete.uv1_triplanar = true
 	concrete.uv1_world_triplanar = true
-	concrete.uv1_scale = Vector3(0.10, 0.10, 0.10)
+	concrete.uv1_scale = Vector3(0.16, 0.16, 0.16)
 
-	var floor := _world_box(self, "PlazaFloor", Vector3(0, -0.08, -8), Vector3(130, 0.16, 120), Color.WHITE, true)
+	var floor := _world_box(self, "PlazaFloor", Vector3(0, -0.08, -8), Vector3(130, 0.16, 120), Color.WHITE)
 	floor.material_override = concrete
 	var floor_col := StaticBody3D.new()
 	floor_col.name = "PlazaFloorCollision"
@@ -552,25 +227,25 @@ func _build_ground_and_paths() -> void:
 
 	var joint := _world_material(Color("#0a0e1c"), 0.85)
 	for i in range(-6, 7):
-		jx := float(i) * 10.0
+		var jx := float(i) * 10.0
 		if jx == 0:
 			continue
-		_box("ExpansionJoint", Vector3(jx, -0.075, 0), Vector3(0.04, 0.04, 120), joint, false, false)
-		_box("ExpansionJointZ", Vector3(0, -0.075, -24 + float(i) * 8.0), Vector3(130, 0.04, 0.04), joint, false, false)
+		_box("ExpansionJoint", Vector3(jx, 0.012, 0), Vector3(0.04, 0.024, 120), joint, false, false)
+		_box("ExpansionJointZ", Vector3(0, 0.012, -24 + float(i) * 8.0), Vector3(130, 0.024, 0.04), joint, false, false)
 
 	var grating := _world_material(Color("#161e32"), 0.45)
 	grating.metallic = 0.75
 	grating.metallic_specular = 0.80
 	for side in [-1.0, 1.0]:
-		_box("GratingEdge", Vector3(side * 5.6, -0.072, 0), Vector3(0.30, 0.04, 124), grating, true, false)
+		_box("GratingEdge", Vector3(side * 5.6, 0.025, 0), Vector3(0.30, 0.04, 124), grating, false, false)
 
 	var floor_neon := _glow_mat(CYAN, 1.4)
 	for i in range(-4, 5):
-		lz := -16 + float(i) * 8.0
+		var lz := -16 + float(i) * 8.0
 		if absf(lz) > 16:
 			continue
 		for side in [-1.0, 1.0]:
-			_box("FloorNeon", Vector3(side * 4.6, -0.062, lz), Vector3(0.06, 0.03, 0.9), floor_neon, false, false)
+			_box("FloorNeon", Vector3(side * 4.6, 0.028, lz), Vector3(0.06, 0.03, 0.9), floor_neon, false, false)
 
 	var plinth := _world_material(Color("#121a30"), 0.68)
 	plinth.metallic = 0.15
@@ -587,9 +262,14 @@ func _build_ground_and_paths() -> void:
 			_box("ConcretePlinth", Vector3(cx, 1.0, cz), Vector3(2.2, 2.0, 2.2), plinth, true, false)
 			_box("PlinthCap", Vector3(cx, 2.0, cz), Vector3(2.4, 0.04, 2.4), _glow_mat(Color("#2a3a5e"), 0.3), false, false)
 
-	var puddle := _world_material(Color("#050814"), 0.06)
-	puddle.metallic = 0.98
-	puddle.metallic_specular = 1.0
+	var puddle_materials: Array[StandardMaterial3D] = []
+	for reflection_color in [Color("#28baff"), Color("#e94edb"), Color("#ffb766"), Color("#4df2d0")]:
+		var reflection := _world_material(Color(reflection_color.r, reflection_color.g, reflection_color.b, 0.32), 0.12, reflection_color)
+		reflection.metallic = 0.12
+		reflection.emission_energy_multiplier = 1.10
+		puddle_materials.append(reflection)
+	var puddle := _world_material(Color("#1c2d54"), 0.15, Color("#101d42"))
+	puddle.metallic = 0.08
 	puddle.normal_texture = load("res://assets/textures/wet_pavers_normal.png") as Texture2D
 	puddle.normal_enabled = true
 	puddle.normal_scale = 0.05
@@ -600,55 +280,81 @@ func _build_ground_and_paths() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7331
 	var i := 0
-	while i < 10:
-		var px := rng.randf_range(-30, 30)
-		var pz := rng.randf_range(-22, 14)
-		if absf(px) < 9 and absf(pz + 8) < 10:
+	while i < 18:
+		var px := rng.randf_range(-5.0, 5.0)
+		var pz := rng.randf_range(-22.0, 13.0)
+		if absf(px) < 1.1 and pz > 2.0:
 			continue
-		var pz_vec := Vector3(px, -0.074, pz)
-		var sz := Vector3(rng.randf_range(1.0, 2.2), 0.02, rng.randf_range(1.0, 2.2))
-		var pd := _box("RainPuddle", pz_vec, sz, puddle)
+		var pz_vec := Vector3(px, 0.018, pz)
+		var sz := Vector3(rng.randf_range(0.9, 2.3), 0.018, rng.randf_range(0.4, 1.35))
+		var pd := MeshInstance3D.new()
+		pd.name = "RainPuddle"
+		var puddle_mesh := PlaneMesh.new()
+		puddle_mesh.size = Vector2(sz.x, sz.z)
+		pd.mesh = puddle_mesh
+		pd.position = pz_vec
+		pd.material_override = puddle
+		add_child(pd)
 		pd.rotation.y = rng.randf_range(0, TAU)
+		var shine_size := Vector3(sz.x * rng.randf_range(0.45, 0.85), 0.006, sz.z * 0.30)
+		var shine := MeshInstance3D.new()
+		shine.name = "NeonPuddleReflection"
+		var shine_mesh := PlaneMesh.new()
+		shine_mesh.size = Vector2(shine_size.x, shine_size.z)
+		shine.mesh = shine_mesh
+		shine.position = Vector3(px, 0.031, pz)
+		shine.material_override = puddle_materials[i % puddle_materials.size()]
+		add_child(shine)
+		shine.rotation.y = pd.rotation.y + rng.randf_range(-0.18, 0.18)
 		i += 1
 
 	var pipe := _world_material(Color("#1a2236"), 0.50)
 	pipe.metallic = 0.60
 	pipe.metallic_specular = 0.70
 	for z in [-6.0, 0.0, 6.0]:
-		_spawn_kit_model(self, KIT_PLATFORMS + "Pipe_2.gltf", "ConduitPipe", Vector3(-6.8, 0.07, z), Vector3(0, 90, 0), Vector3(0.95, 0.95, 0.95), true, CYAN, Color("#2988b8"))
-		_spawn_kit_model(self, KIT_PLATFORMS + "Pipe_2.gltf", "ConduitPipeEast", Vector3(6.8, 0.07, z), Vector3(0, 90, 0), Vector3(0.95, 0.95, 0.95), true, CYAN, Color("#2988b8"))
+		_spawn_kit_model(self, KIT_PLATFORMS + "Pipe_2.gltf", "ConduitPipe", Vector3(-6.8, 0.07, z), Vector3(0, 90, 0), Vector3(0.95, 0.95, 0.95), Color.WHITE, CYAN)
+		_spawn_kit_model(self, KIT_PLATFORMS + "Pipe_2.gltf", "ConduitPipeEast", Vector3(6.8, 0.07, z), Vector3(0, 90, 0), Vector3(0.95, 0.95, 0.95), Color.WHITE, CYAN)
 
 func _build_landmark_home(origin: Vector3, neon: Color, sign_text: String) -> void:
 	var root := Node3D.new()
 	root.name = "ResidentialSafehouse"
 	root.position = origin
 	add_child(root)
-	_world_box(root,"Home Foundation",Vector3(0,0.22,0),Vector3(10.2,0.45,7.8),Color("#75664f"),true)
-	_world_box(root,"Home Main Floor",Vector3(0,2.25,0),Vector3(9.5,4.0,7.1),Color("#b4a27e"),true)
-	_world_box(root,"Home Side Wall",Vector3(4.79,2.25,0),Vector3(0.06,3.7,6.8),Color("#6b7780"))
-	_world_box(root,"Home Lower Trim",Vector3(0,0.55,-3.58),Vector3(9.5,0.18,0.18),Color("#d9c9a2"))
-	var left_roof := _world_box(root,"Roof Left",Vector3(-2.25,4.8,0),Vector3(5.3,0.35,8.0),Color("#344b61"))
-	left_roof.rotation.z = -0.42
-	var right_roof := _world_box(root,"Roof Right",Vector3(2.25,4.8,0),Vector3(5.3,0.35,8.0),Color("#40576a"))
-	right_roof.rotation.z = 0.42
-	_world_box(root,"Roof Ridge",Vector3(0,5.95,0),Vector3(0.24,0.3,8.15),Color("#eb825c"))
-	_world_box(root,"Home Door",Vector3(-1.15,1.35,-3.64),Vector3(1.3,2.3,0.15),Color("#603d47"))
-	_world_box(root,"Door Insert",Vector3(-1.15,1.48,-3.74),Vector3(0.9,1.65,0.05),Color("#bb7757"))
-	_world_sphere(root,"Door Handle",Vector3(-0.81,1.32,-3.81),0.08,Color("#efca76"),true)
-	for x in [-3.15,1.55,3.15]:
-		_world_box(root,"Window Frame",Vector3(x,2.15,-3.65),Vector3(1.48,1.75,0.2),Color("#d9cfad"))
-		_world_box(root,"Glowing Window",Vector3(x,2.18,-3.77),Vector3(1.16,1.42,0.07),Color("#79c9d0"),false,true)
-		_world_box(root,"Window Mullion",Vector3(x,2.18,-3.82),Vector3(0.07,1.42,0.04),Color("#627c84"))
-		_world_box(root,"Window Crossbar",Vector3(x,2.18,-3.82),Vector3(1.16,0.06,0.04),Color("#627c84"))
-		_world_box(root,"Balcony Rail",Vector3(x,1.28,-4.12),Vector3(1.65,0.1,0.13),Color("#d9d5bd"))
-	_world_box(root,"Neon Sign Board",Vector3(0,5.42,-4.12),Vector3(7.7,0.62,0.12),Color("#172437"))
-	_world_box(root,"Neon Sign Edge",Vector3(0,5.42,-4.2),Vector3(7.3,0.08,0.045),neon,false,true)
-	_add_3d_sign(root,Vector3(-3.3,5.3,-4.3),sign_text,neon,0.46)
+	_world_box(root,"Home Foundation",Vector3(0,0.22,0),Vector3(15.2,0.45,7.8),Color("#3b495e"),true)
+	_world_box(root,"Home Main Floor",Vector3(0,2.45,0),Vector3(14.6,4.4,7.1),Color("#25354d"),true)
+	_world_box(root,"Home Side Wall",Vector3(7.34,2.45,0),Vector3(0.08,4.1,6.8),Color("#18263e"))
+	_world_box(root,"Home Lower Trim",Vector3(0,0.55,3.58),Vector3(14.6,0.18,0.18),Color("#39cde5"),false,true)
+	var left_roof := _world_box(root,"Roof Left",Vector3(-3.25,5.0,0),Vector3(7.6,0.4,8.0),Color("#182a45"))
+	left_roof.rotation.z = -0.22
+	var right_roof := _world_box(root,"Roof Right",Vector3(3.25,5.0,0),Vector3(7.6,0.4,8.0),Color("#1d3150"))
+	right_roof.rotation.z = 0.22
+	_world_box(root,"Roof Ridge",Vector3(0,5.92,0),Vector3(0.3,0.3,8.15),Color("#41d8ee"),false,true)
+	_world_box(root,"Home Door",Vector3(-1.15,1.48,3.64),Vector3(1.6,2.6,0.18),Color("#182239"))
+	_world_box(root,"Door Insert",Vector3(-1.15,1.55,3.76),Vector3(1.16,2.15,0.06),Color("#ffb466"),false,true)
+	_world_sphere(root,"Door Handle",Vector3(-0.81,1.32,3.81),0.08,Color("#efca76"),true)
+	for x in [-5.35,-3.15,1.55,3.15,5.35]:
+		_world_box(root,"Window Frame",Vector3(x,2.3,3.65),Vector3(1.68,2.0,0.2),Color("#60758c"))
+		_world_box(root,"Glowing Window",Vector3(x,2.33,3.77),Vector3(1.37,1.65,0.07),Color("#ffb35c"),false,true)
+		_world_box(root,"Window Mullion",Vector3(x,2.33,3.82),Vector3(0.07,1.65,0.04),Color("#31506a"))
+		_world_box(root,"Window Crossbar",Vector3(x,2.33,3.82),Vector3(1.37,0.06,0.04),Color("#31506a"))
+	_world_box(root,"Neon Sign Board",Vector3(0,5.15,4.12),Vector3(11.6,0.88,0.16),Color("#101b31"))
+	_world_box(root,"Neon Sign Edge",Vector3(0,5.15,4.22),Vector3(10.9,0.07,0.05),neon,false,true)
+	_add_3d_sign(root,Vector3(0,4.96,4.34),sign_text,neon,0.44)
+	_add_3d_sign(root,Vector3(0,4.50,4.34),"CYBER SKILLS ACADEMY",Color("#7ef7ff"),0.26)
+	for x in [-7.05,7.05]:
+		_world_box(root,"Academy Banner",Vector3(x,3.3,-3.72),Vector3(0.12,2.6,0.08),neon,false,true)
+	var entrance_light := OmniLight3D.new()
+	entrance_light.name = "AcademyEntranceGlow"
+	entrance_light.position = Vector3(0.0, 3.0, 5.2)
+	entrance_light.light_color = Color("#ffbd78")
+	entrance_light.light_energy = 4.5
+	entrance_light.omni_range = 11.0
+	root.add_child(entrance_light)
 	_world_box(root,"AC Unit",Vector3(4.4,1.02,3.72),Vector3(1.3,1.1,0.8),Color("#687984"))
 	for i in range(5): _world_box(root,"AC Vent",Vector3(3.9+i*0.2,1.02,3.3),Vector3(0.04,0.7,0.04),Color("#344550"))
-	_world_box(root,"Porch Awning",Vector3(-1.15,3.0,-4.45),Vector3(3.2,0.18,1.3),Color("#46677b"))
-	_world_box(root,"Porch Glow",Vector3(-1.15,2.88,-4.7),Vector3(2.8,0.04,0.07),neon,false,true)
-	for step in range(3): _world_box(root,"Home Front Step",Vector3(-1.15,0.11+step*0.13,-4.55-step*0.4),Vector3(3.0,0.22+step*0.08,0.55),Color("#9c9279"),true)
+	_world_box(root,"Porch Awning",Vector3(-1.15,3.0,4.45),Vector3(3.2,0.18,1.3),Color("#46677b"))
+	_world_box(root,"Porch Glow",Vector3(-1.15,2.88,4.7),Vector3(2.8,0.04,0.07),neon,false,true)
+	for step in range(3): _world_box(root,"Home Front Step",Vector3(-1.15,0.11+step*0.13,4.55+step*0.4),Vector3(3.0,0.22+step*0.08,0.55),Color("#9c9279"),true)
 
 func _build_landmark_server(origin: Vector3, neon: Color) -> void:
 	var root := Node3D.new()
@@ -656,40 +362,59 @@ func _build_landmark_server(origin: Vector3, neon: Color) -> void:
 	root.position = origin
 	add_child(root)
 	_world_box(root,"Data Vault Foundation",Vector3(0,0.25,0),Vector3(12,0.5,9),Color("#596775"),true)
-	_world_box(root,"Data Vault Rear Wall",Vector3(0,3.3,4.18),Vector3(11.5,6.0,0.3),Color("#334255"),true)
+	_world_box(root,"Data Vault Rear Wall",Vector3(0,3.3,-4.18),Vector3(11.5,6.0,0.3),Color("#334255"),true)
 	_world_box(root,"Vault Glass Side",Vector3(-5.65,3.3,0),Vector3(0.12,5.7,8.0),Color(0.22,0.58,0.62,0.16))
 	_world_box(root,"Data Vault East Wall",Vector3(5.65,3.3,0),Vector3(0.3,6.0,8.4),Color("#334255"),true)
 	_world_box(root,"Vault Roof",Vector3(0,6.42,0),Vector3(12.1,0.28,9.1),Color("#4e6575"))
-	_world_box(root,"Vault Front Glass",Vector3(0,3.25,-4.3),Vector3(9.9,4.1,0.11),Color(0.16,0.44,0.52,0.24))
+	_world_box(root,"Vault Front Glass",Vector3(0,3.25,4.3),Vector3(9.9,4.1,0.11),Color(0.16,0.44,0.52,0.24))
 	for window_row in range(2):
 		for window_col in range(4):
 			var px := -3.75+window_col*2.5
 			var py := 2.15+window_row*1.9
-			_world_box(root,"Vault Front Glass Panel",Vector3(px,py,-4.38),Vector3(1.85,1.25,0.035),Color(0.08,0.22,0.3,0.48))
-			_world_box(root,"Vault Panel Inner Glow",Vector3(px,py,-4.415),Vector3(1.63,1.03,0.025),Color("#265b65"))
+			_world_box(root,"Vault Front Glass Panel",Vector3(px,py,4.38),Vector3(1.85,1.25,0.035),Color(0.08,0.22,0.3,0.48))
+			_world_box(root,"Vault Panel Inner Glow",Vector3(px,py,4.415),Vector3(1.63,1.03,0.025),Color(0.04,0.13,0.19,0.22))
 			for led in range(4):
 				var c: Color = [Color("#54ecc5"),Color("#69c9ff"),Color("#ee83b5"),Color("#c5e881")][(window_row+window_col+led)%4]
-				_world_box(root,"Vault Window Telemetry",Vector3(px-0.49+led*0.15,py-0.42,-4.44),Vector3(0.07,0.07,0.018),c,false,true)
+				_world_box(root,"Vault Window Telemetry",Vector3(px-0.49+led*0.15,py-0.42,4.44),Vector3(0.07,0.07,0.018),c,false,true)
 	for side_window in range(5):
 		var wz := -3.2+side_window*1.45
 		_world_box(root,"Vault Side Window",Vector3(-5.59,3.25,wz),Vector3(0.035,1.48,0.92),Color("#318b8b"),false,true)
 		_world_box(root,"Vault Side Window Divider",Vector3(-5.55,3.25,wz),Vector3(0.04,0.07,0.96),Color("#b7c5a3"))
 		_world_box(root,"Vault East Window",Vector3(5.49,3.25,wz),Vector3(0.035,1.48,0.92),Color("#32817f"),false,true)
-	_world_box(root,"Vault Left Frame",Vector3(-5.2,3.3,-4.42),Vector3(0.25,5.7,0.24),neon,false,true)
-	_world_box(root,"Vault Right Frame",Vector3(5.2,3.3,-4.42),Vector3(0.25,5.7,0.24),neon,false,true)
-	_world_box(root,"Data Vault Sign",Vector3(0,6.8,-4.7),Vector3(8.1,0.65,0.15),Color("#142536"))
-	_add_3d_sign(root,Vector3(0,6.69,-4.82),"NEXUS  /  SERVER VAULT",neon,0.48)
+	_world_box(root,"Vault Left Frame",Vector3(-5.2,3.3,4.42),Vector3(0.25,5.7,0.24),neon,false,true)
+	_world_box(root,"Vault Right Frame",Vector3(5.2,3.3,4.42),Vector3(0.25,5.7,0.24),neon,false,true)
+	_world_box(root,"Data Vault Sign",Vector3(0,6.8,4.7),Vector3(8.1,0.65,0.15),Color("#142536"))
+	_add_3d_sign(root,Vector3(0,6.69,4.82),"NEXUS  /  SERVER VAULT",neon,0.48)
+	# Instance one rack scene as multimeshes, keeping the five-unit row to a single draw per part.
+	var rack_transforms: Array[Transform3D] = []
 	for rack in range(5):
-		var x := -4.0+rack*2.0
-		_world_box(root,"Server Rack",Vector3(x,2.55,-2.0),Vector3(1.15,4.4,1.25),Color("#16212c"))
-		for shelf in range(7):
-			var y := 0.75+shelf*0.52
-			_world_box(root,"Rack Drawer",Vector3(x,y,-2.68),Vector3(0.9,0.38,0.08),Color("#344350"))
-			for led in range(3):
-				var light_color: Color = [Color("#63edc0"),Color("#72caff"),Color("#ff6aa5")][(rack+shelf+led)%3]
-				_world_box(root,"Server LED",Vector3(x-0.26+led*0.25,y,-2.74),Vector3(0.07,0.055,0.035),light_color,false,true)
-	_world_box(root,"Cooling Tower",Vector3(7.0,1.5,-2.0),Vector3(1.5,3.0,2.0),Color("#526778"))
-	for i in range(5): _world_box(root,"Cooling Vent",Vector3(6.25+i*0.31,1.5,-3.06),Vector3(0.08,2.4,0.04),Color("#a2b1b6"))
+		var x := -4.0+float(rack)*2.0
+		var basis := Basis.from_euler(Vector3(0,PI,0)).scaled(Vector3.ONE*1.28)
+		rack_transforms.append(Transform3D(basis,Vector3(x,0.78,-2.0)))
+	_spawn_static_model_instances(root,ENVIRONMENT_MODELS+"server-rack.glb","ServerRack",rack_transforms)
+	# A live equipment bench makes the switch and rack-server models readable behind the glass.
+	_world_box(root,"Network Lab Service Bench",Vector3(0,0.82,1.25),Vector3(3.0,0.12,1.0),Color("#253441"))
+	_spawn_kit_model(root,ENVIRONMENT_MODELS+"rack-server.glb","BenchRackServer",Vector3(-0.58,0.91,1.25),Vector3(0,180,0),Vector3.ONE*1.15)
+	_spawn_kit_model(root,ENVIRONMENT_MODELS+"network-switch.glb","CoreNetworkSwitch",Vector3(0.58,0.91,1.25),Vector3(0,180,0),Vector3.ONE*1.15)
+	_spawn_kit_model(root,ENVIRONMENT_MODELS+"gaming-pc.glb","GamingWorkstationTower",Vector3(1.10,0.75,1.25),Vector3(0,180,0),Vector3.ONE)
+	_add_3d_sign(root,Vector3(0,1.56,1.88),"NETWORK CORE  /  SWITCHING",Color("#73e7ff"),0.18)
+	_spawn_kit_model(root,ENVIRONMENT_MODELS+"room-air-conditioner.glb","ServerRoomCoolingUnit",Vector3(4.55,0.72,0.25),Vector3(0,180,0),Vector3.ONE)
+	var rack_wash := OmniLight3D.new()
+	rack_wash.name = "VaultRackWash"
+	rack_wash.position = Vector3(0,5.0,0.7)
+	rack_wash.light_color = Color("#90cfff")
+	rack_wash.light_energy = 6.0
+	rack_wash.omni_range = 13.0
+	rack_wash.shadow_enabled = false
+	root.add_child(rack_wash)
+	var vault_entry_fill := OmniLight3D.new()
+	vault_entry_fill.name = "VaultEntryFill"
+	vault_entry_fill.position = Vector3(0,2.7,4.0)
+	vault_entry_fill.light_color = Color("#4fe8e2")
+	vault_entry_fill.light_energy = 3.5
+	vault_entry_fill.omni_range = 8.0
+	vault_entry_fill.shadow_enabled = false
+	root.add_child(vault_entry_fill)
 	for side in [-1.0,1.0]:
 		for row in range(4):
 			for bay in range(5):
@@ -699,8 +424,53 @@ func _build_landmark_server(origin: Vector3, neon: Color) -> void:
 				_world_box(root,"Server Side Panel",Vector3(side*5.47,wy,wz),Vector3(0.055,0.72,0.92),panel_color)
 				_world_box(root,"Server Side Status",Vector3(side*5.43,wy,wz-0.3),Vector3(0.035,0.055,0.32),[Color("#56e7c4"),Color("#70c9ff"),Color("#ef7eaf")][(row+bay)%3],false,true)
 	root.scale = Vector3.ONE*0.78
-	for i in range(3): _world_box(root,"Entrance Step",Vector3(0,0.14+i*0.16,-5.0-i*0.42),Vector3(4.5,0.28+i*0.1,0.48),Color("#73848a"),true)
-	root.scale = Vector3.ONE*0.78
+	for i in range(3): _world_box(root,"Entrance Step",Vector3(0,0.14+i*0.16,5.0+i*0.42),Vector3(4.5,0.28+i*0.1,0.48),Color("#73848a"),true)
+	# A taller illuminated operations tower rises above the entrance roofline.
+	_world_box(root,"Nexus Tower Upper Floor",Vector3(0,9.45,0.10),Vector3(10.8,5.75,8.6),Color("#182941"),true)
+	_world_box(root,"Nexus Tower Roof",Vector3(0,12.42,0.10),Vector3(11.3,0.24,9.0),Color("#526678"))
+	for side in [-1.0,1.0]:
+		_world_box(root,"Nexus Tower Edge Light",Vector3(side*5.22,9.55,4.48),Vector3(0.09,5.45,0.06),neon,false,true)
+	for row in range(4):
+		var window_y := 7.45 + float(row)*1.35
+		for col in range(4):
+			var window_x := -3.75 + float(col)*2.5
+			_world_box(root,"Tower Window Frame",Vector3(window_x,window_y,4.47),Vector3(1.12,0.94,0.10),Color("#101a2a"))
+			var tint := Color("#3989c1") if (row+col)%3 else Color("#ffb66f")
+			_world_box(root,"Tower Window Glow",Vector3(window_x,window_y,4.54),Vector3(0.83,0.68,0.035),tint,false,true)
+	_world_box(root,"Tower Roofline Neon",Vector3(0,12.32,4.52),Vector3(10.7,0.09,0.08),neon,false,true)
+	_world_cylinder(root,"Tower Antenna",Vector3(0,13.75,-0.4),0.035,0.07,2.55,Color("#73849a"),8)
+	_world_sphere(root,"Tower Beacon",Vector3(0,15.10,-0.4),0.13,Color("#4eeaff"),true)
+	_add_3d_sign(root,Vector3(0,12.0,4.65),"NEXUS  /  OPERATIONS",Color("#83edff"),0.28)
+
+func _build_city_wings() -> void:
+	var facade_texture := load("res://assets/textures/academy_facade_albedo.png") as Texture2D
+	var facade_normal := load("res://assets/textures/academy_facade_normal.png") as Texture2D
+	var facade_roughness := load("res://assets/textures/academy_facade_roughness.png") as Texture2D
+	for side in [-1.0,1.0]:
+		var wing := Node3D.new()
+		wing.name = "AcademySideTower"
+		wing.position = Vector3(side*15.0,0.0,-14.0)
+		add_child(wing)
+		_world_box(wing,"Side Tower Foundation",Vector3(0,0.26,0),Vector3(9.0,0.52,10.2),Color("#4d6072"),true)
+		var facade := _world_box(wing,"Side Tower Facade",Vector3(0,7.1,0),Vector3(8.5,13.7,9.5),Color.WHITE,true)
+		var facade_material := _world_material(Color("#a9c4e7"),0.58)
+		facade_material.albedo_texture = facade_texture
+		facade_material.normal_texture = facade_normal
+		facade_material.normal_enabled = true
+		facade_material.normal_scale = 0.18
+		facade_material.roughness_texture = facade_roughness
+		facade_material.uv1_triplanar = true
+		facade_material.uv1_world_triplanar = true
+		facade_material.uv1_scale = Vector3(0.12,0.12,0.12)
+		facade.material_override = facade_material
+		_world_box(wing,"Tower Crown",Vector3(0,14.05,0),Vector3(9.1,0.38,10.0),Color("#405774"))
+		_world_box(wing,"Tower Roof Neon",Vector3(0,13.83,4.77),Vector3(8.2,0.07,0.08),CYAN if side < 0.0 else MAGENTA,false,true)
+		for row in range(4):
+			var y := 2.0 + float(row)*2.7
+			_world_box(wing,"Tower Floor Divider",Vector3(0,y,4.79),Vector3(8.35,0.08,0.06),Color("#39cde5"),false,true)
+		for x in [-3.9,3.9]:
+			_world_box(wing,"Tower Vertical Light",Vector3(x,7.0,4.82),Vector3(0.08,12.8,0.06),Color("#40d9ed"),false,true)
+		_add_3d_sign(wing,Vector3(0,11.3,4.94),"NETWORK  /  SECURITY",Color("#92f4ff"),0.22)
 
 func _build_landmark_station(origin: Vector3, neon: Color) -> void:
 	var root := Node3D.new()
@@ -739,19 +509,48 @@ func _add_3d_sign(parent: Node3D, pos: Vector3, text: String, tint: Color, size:
 
 func _build_mentor(pos: Vector3) -> void:
 	var npc := Node3D.new()
-	npc.name = "MentorJames"
+	npc.name = "MentorMara"
 	npc.position = pos
+	# The imported character faces +Z in its bind pose; the player approaches from +Z.
+	npc.rotation.y = 0.0
 	add_child(npc)
-	_world_cylinder(npc,"James Shadow",Vector3(0,0.025,0),0.48,0.48,0.03,Color(0.02,0.03,0.06,0.35),16)
-	_world_box(npc,"James Coat",Vector3(0,0.94,0),Vector3(0.76,1.25,0.52),Color("#624587"))
-	_world_box(npc,"James Hem",Vector3(0,0.39,0),Vector3(0.98,0.18,0.6),Color("#4b3668"))
-	_world_sphere(npc,"James Face",Vector3(0,1.78,-0.02),0.28,Color("#d7a18d"))
-	_world_sphere(npc,"James Hair",Vector3(0,1.98,0.04),0.31,Color("#251c2f"))
-	_world_box(npc,"James Visor",Vector3(0,1.79,-0.28),Vector3(0.45,0.1,0.045),Color("#6cf9d5"),false,true)
-	_world_box(npc,"James Badge",Vector3(0.23,1.1,-0.28),Vector3(0.15,0.17,0.04),Color("#ffcf7b"),false,true)
+	_world_cylinder(npc,"Mara Shadow",Vector3(0,0.025,0),0.48,0.48,0.03,Color(0.02,0.03,0.06,0.35),16)
+	var packed_character := load("res://assets/models/mara/mara-rigged.glb") as PackedScene
+	if is_instance_valid(packed_character):
+		var character_model := packed_character.instantiate() as Node3D
+		character_model.name = "MaraRiggedModel"
+		# The exported Unity rig has its feet at the origin and a 1.72 m height.
+		character_model.position.y = 0.0
+		character_model.scale = Vector3.ONE
+		npc.add_child(character_model)
+		for node in character_model.find_children("*", "MeshInstance3D", true, false):
+			var mesh_instance := node as MeshInstance3D
+			if not is_instance_valid(mesh_instance.mesh):
+				continue
+			for surface in range(mesh_instance.mesh.get_surface_count()):
+				var source := mesh_instance.get_active_material(surface)
+				if source is StandardMaterial3D:
+					var material := (source as StandardMaterial3D).duplicate() as StandardMaterial3D
+					material.albedo_color *= Color(1.12,1.12,1.12,1.0)
+					material.emission_enabled = true
+					material.emission = Color("#21192a")
+					material.emission_energy_multiplier = 0.08
+					mesh_instance.set_surface_override_material(surface,material)
+		var mentor_fill := OmniLight3D.new()
+		mentor_fill.name = "MaraWarmFill"
+		mentor_fill.position = Vector3(0,1.35,-0.45)
+		mentor_fill.light_color = Color("#ffd1a0")
+		mentor_fill.light_energy = 2.0
+		mentor_fill.omni_range = 6.0
+		mentor_fill.shadow_enabled = false
+		npc.add_child(mentor_fill)
+	else:
+		push_warning("Mara rigged model is missing; using a simple mentor fallback.")
+		_world_box(npc,"MentorFallbackBody",Vector3(0,0.92,0),Vector3(0.7,1.1,0.45),Color("#624587"))
+		_world_sphere(npc,"MentorFallbackHead",Vector3(0,1.75,0),0.27,Color("#d7a18d"))
 	var name_tag := Label3D.new()
-	name_tag.text = "MIRA  /  MENTOR"
-	name_tag.position = Vector3(0,2.45,0)
+	name_tag.text = "MARA  /  MENTOR"
+	name_tag.position = Vector3(0,2.08,0)
 	name_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	name_tag.font_size = 38
 	name_tag.modulate = Color("#bdffe7")
@@ -761,21 +560,72 @@ func _build_street_console(pos: Vector3) -> void:
 	var kiosk := Node3D.new()
 	kiosk.name = "WorkstationKiosk"
 	kiosk.position = pos
+	kiosk.rotation.y = PI # Face the screen toward the player approaching from +Z.
 	add_child(kiosk)
-	_world_box(kiosk,"Kiosk Base",Vector3(0,0.72,0),Vector3(0.8,1.4,0.56),Color("#253a4c"),true)
-	_world_box(kiosk,"Kiosk Screen Frame",Vector3(0,1.63,-0.03),Vector3(0.92,0.78,0.13),Color("#111d2d"))
-	_world_box(kiosk,"Kiosk Screen",Vector3(0,1.63,-0.105),Vector3(0.73,0.59,0.035),Color("#38dbc8"),false,true)
-	for i in range(4): _world_box(kiosk,"Kiosk Terminal Line",Vector3(-0.18,1.81-i*0.12,-0.13),Vector3(0.36,0.025,0.02),Color("#123843"))
-	_world_box(kiosk,"Kiosk Foot",Vector3(0,0.12,0),Vector3(1.0,0.2,0.7),Color("#697981"))
+	for side in [-1.0,1.0]:
+		var desk_x: float = side * 1.0
+		_world_box(kiosk,"HardwareWorktop",Vector3(desk_x,0.70,0.10),Vector3(1.62,0.10,0.92),Color("#233346"))
+		_world_box(kiosk,"HardwareDeskNeonEdge",Vector3(desk_x,0.75,0.57),Vector3(1.52,0.035,0.035),CYAN,false,true)
+		for leg_x in [-0.70,0.70]:
+			for leg_z in [-0.34,0.34]:
+				_world_box(kiosk,"HardwareDeskLeg",Vector3(desk_x+leg_x,0.36,0.10+leg_z),Vector3(0.065,0.68,0.065),Color("#263649"))
+	_world_cylinder(kiosk,"WorkstationBase",Vector3(0,0.14,0),0.56,0.70,0.24,Color("#253a4c"),16)
+	var projector := HOLO_PROJECTOR.instantiate() as Node3D
+	projector.name = "HolographicWorkstation"
+	for variant in projector.get_children():
+		variant.visible = variant.name.begins_with("HPS_")
+	kiosk.add_child(projector)
+	_spawn_kit_model(kiosk,ENVIRONMENT_MODELS+"desktop-workstation.glb","PhysicalWorkstation",Vector3(-1.0,0.76,0.10),Vector3.ZERO,Vector3.ONE)
+	_spawn_kit_model(kiosk,ENVIRONMENT_MODELS+"dual-monitor-setup.glb","DualMonitorWorkstation",Vector3(1.0,0.76,0.10),Vector3.ZERO,Vector3.ONE)
+	var projector_light := OmniLight3D.new()
+	projector_light.position = Vector3(0,1.4,0.7)
+	projector_light.light_color = Color("#b9f2ff")
+	projector_light.light_energy = 5.0
+	projector_light.omni_range = 5.5
+	projector_light.shadow_enabled = false
+	kiosk.add_child(projector_light)
+
+func _build_training_gate(pos: Vector3) -> void:
+	var gate := Node3D.new()
+	gate.name = "TrainingZoneGate"
+	gate.position = pos
+	gate.rotation.y = PI # Its sign panel faces back down the plaza.
+	add_child(gate)
+	var frame := Color("#e94edb")
+	_world_box(gate,"Training Gate Backplate",Vector3(0,1.75,0),Vector3(4.8,3.5,0.34),Color("#10182e"),true)
+	_world_box(gate,"Training Gate Header",Vector3(0,3.62,-0.2),Vector3(5.15,0.14,0.12),frame,false,true)
+	_world_box(gate,"Training Gate Left Rail",Vector3(-2.48,1.8,-0.2),Vector3(0.14,3.65,0.12),frame,false,true)
+	_world_box(gate,"Training Gate Right Rail",Vector3(2.48,1.8,-0.2),Vector3(0.14,3.65,0.12),frame,false,true)
+	_world_box(gate,"Training Gate Base",Vector3(0,0.16,-0.18),Vector3(5.15,0.22,0.64),Color("#5c3c72"),true)
+	_world_box(gate,"Training Gate Screen",Vector3(0,2.2,-0.22),Vector3(3.8,1.72,0.08),Color("#281239"),false,true)
+	var title := Label3D.new()
+	title.name = "Training Zone Sign"
+	title.text = "TRAINING\nZONE  //  01"
+	title.position = Vector3(0,2.17,-0.31)
+	title.rotation.y = PI # Label3D's text plane faces -Z by default.
+	title.font_size = 72
+	title.line_spacing = -8.0
+	title.modulate = Color("#ff72ee")
+	title.outline_size = 9
+	title.outline_modulate = Color("#35143c")
+	title.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	title.pixel_size = 0.006
+	gate.add_child(title)
+	var gate_light := OmniLight3D.new()
+	gate_light.position = Vector3(0,2.6,0.7)
+	gate_light.light_color = frame
+	gate_light.light_energy = 3.2
+	gate_light.omni_range = 9.0
+	gate.add_child(gate_light)
 
 func _build_mission_marker() -> void:
 	marker = Node3D.new()
 	marker.name = "MissionBeacon"
-	marker.position = Vector3(0,0.3,-3.8)
+	marker.position = Vector3(5.4,0.3,-3.6)
 	add_child(marker)
-	_world_cylinder(marker,"Beacon Column",Vector3(0,1.25,0),0.035,0.11,2.5,Color("#55ecd0"),10)
-	_world_sphere(marker,"Beacon Orb",Vector3(0,2.8,0),0.22,Color("#b9ff68"),true)
-	_world_sphere(marker,"Beacon Halo",Vector3(0,2.8,0),0.43,Color(0.2,0.9,0.7,0.2),true)
+	_world_cylinder(marker,"Beacon Column",Vector3(0,1.05,0),0.025,0.08,2.1,Color("#55ecd0"),10)
+	_world_sphere(marker,"Beacon Orb",Vector3(0,2.25,0),0.14,Color("#b9ff68"),true)
+	_world_sphere(marker,"Beacon Halo",Vector3(0,2.25,0),0.27,Color(0.2,0.9,0.7,0.2),true)
 	var ring_mesh := TorusMesh.new()
 	ring_mesh.inner_radius = 0.45
 	ring_mesh.outer_radius = 0.53
@@ -786,24 +636,271 @@ func _build_mission_marker() -> void:
 	marker.add_child(ring)
 
 func _build_trees_and_bushes() -> void:
-	var conduit := _world_material(Color("#1a2236"), 0.50)
-	conduit.metallic = 0.60
-	conduit.metallic_specular = 0.70
-	for z in [-6.0, 0.0, 6.0]:
-		_spawn_kit_model(self, KIT_PLATFORMS + "Pipe_2.gltf", "ConduitPipe", Vector3(-6.8, 0.07, z), Vector3(0, 90, 0), Vector3(0.95, 0.95, 0.95), true, CYAN, Color("#2988b8"))
-		_spawn_kit_model(self, KIT_PLATFORMS + "Pipe_2.gltf", "ConduitPipeEast", Vector3(6.8, 0.07, z), Vector3(0, 90, 0), Vector3(0.95, 0.95, 0.95), true, CYAN, Color("#2988b8"))
+	recon_drone = CYBER_DRONE.instantiate() as Node3D
+	recon_drone.name = "AcademyReconDrone"
+	recon_drone.position = Vector3(-5.0, 3.6, -1.5)
+	recon_drone.rotation_degrees = Vector3(-8.0, 28.0, -5.0)
+	recon_drone.scale = Vector3.ONE * 0.54
+	add_child(recon_drone)
+	var drone_glow := OmniLight3D.new()
+	drone_glow.name = "DroneNavigationGlow"
+	drone_glow.light_color = Color("#45dfff")
+	drone_glow.light_energy = 4.0
+	drone_glow.omni_range = 6.5
+	drone_glow.shadow_enabled = false
+	recon_drone.add_child(drone_glow)
 
 func _build_foliage() -> void:
-	pass
+	for side in [-1.0, 1.0]:
+		var planter := Node3D.new()
+		planter.name = "AcademyPlanter"
+		planter.position = Vector3(side * 8.2, 0.0, -5.0)
+		add_child(planter)
+		_world_box(planter,"PlanterBody",Vector3(0,0.32,0),Vector3(3.4,0.64,1.55),Color("#344459"),true)
+		_world_box(planter,"PlanterNeonTrim",Vector3(0,0.62,0.79),Vector3(3.15,0.06,0.045),CYAN,false,true)
+		for shrub in range(5):
+			var sx := -1.2 + float(shrub) * 0.6
+			var leaf_color := Color("#a63383") if side < 0.0 and shrub % 2 == 0 else Color("#286b69")
+			_add_foliage_lump(planter,"ShrubCanopy",Vector3(sx,0.98,0),Vector3(0.68,0.50,0.60),leaf_color)
+			if side < 0.0 and shrub % 2 == 0:
+				_world_sphere(planter,"BlossomAccent",Vector3(sx,1.23,0.08),0.09,Color("#ff82d0"),true)
+		if side < 0.0:
+			_world_cylinder(planter,"CherryTreeTrunk",Vector3(-1.0,2.12,0.0),0.12,0.19,2.85,Color("#493847"),10)
+			var branch_left := _world_cylinder(planter,"CherryTreeBranch",Vector3(-1.42,3.0,0.0),0.07,0.10,1.05,Color("#493847"),8)
+			branch_left.rotation.z = -0.78
+			var branch_right := _world_cylinder(planter,"CherryTreeBranch",Vector3(-0.55,3.08,0.0),0.07,0.10,1.10,Color("#493847"),8)
+			branch_right.rotation.z = 0.78
+			var blossom_sites := [
+				Vector3(-2.0,3.65,0.02), Vector3(-1.15,3.95,0.0), Vector3(-0.25,3.65,0.03),
+				Vector3(-1.75,4.28,0.0), Vector3(-0.75,4.35,0.02), Vector3(-1.2,4.62,0.0)
+			]
+			for site_index in blossom_sites.size():
+				var lump_size := Vector3(0.92,0.66,0.75) if site_index % 2 == 0 else Vector3(0.72,0.56,0.68)
+				var blossom_color := Color("#d747a9") if site_index % 3 else Color("#ed5bb8")
+				_add_foliage_lump(planter,"CherryBlossomCanopy",blossom_sites[site_index],lump_size,blossom_color)
+
+func _add_foliage_lump(parent: Node3D, node_name: String, pos: Vector3, size: Vector3, color: Color) -> MeshInstance3D:
+	var mesh := SphereMesh.new()
+	mesh.radial_segments = 8
+	mesh.rings = 5
+	var lump := MeshInstance3D.new()
+	lump.name = node_name
+	lump.mesh = mesh
+	lump.position = pos
+	lump.scale = size
+	lump.material_override = _world_material(color,0.88)
+	parent.add_child(lump)
+	return lump
+
+func _world_material(color: Color, roughness: float, emission: Color = Color.BLACK) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = roughness
+	material.metallic = 0.20
+	if color.a < 0.99:
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	if emission != Color.BLACK:
+		material.emission_enabled = true
+		material.emission = emission
+		material.emission_energy_multiplier = 1.2
+	return material
+
+func _glow_mat(color: Color, energy: float) -> StandardMaterial3D:
+	var material := _world_material(color, 0.14, color)
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.emission_energy_multiplier = energy
+	return material
+
+func _box(node_name: String, pos: Vector3, size: Vector3, material: Material, collision: bool = false, _emissive: bool = false) -> MeshInstance3D:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	var instance := MeshInstance3D.new()
+	instance.name = node_name
+	instance.mesh = mesh
+	instance.position = pos
+	instance.material_override = material
+	add_child(instance)
+	if collision:
+		var body := StaticBody3D.new()
+		body.position = pos
+		var shape := BoxShape3D.new()
+		shape.size = size
+		var collider := CollisionShape3D.new()
+		collider.shape = shape
+		body.add_child(collider)
+		add_child(body)
+	return instance
+
+func _world_box(parent: Node3D, node_name: String, pos: Vector3, size: Vector3, color: Color, collision: bool = false, emissive: bool = false) -> MeshInstance3D:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	var instance := MeshInstance3D.new()
+	instance.name = node_name
+	instance.mesh = mesh
+	instance.position = pos
+	var material := _world_material(color, 0.34 if emissive else 0.72, color if emissive else Color.BLACK)
+	instance.material_override = material
+	parent.add_child(instance)
+	if collision:
+		var body := StaticBody3D.new()
+		body.name = node_name + "Body"
+		body.position = pos
+		var shape := BoxShape3D.new()
+		shape.size = size
+		var collider := CollisionShape3D.new()
+		collider.shape = shape
+		body.add_child(collider)
+		parent.add_child(body)
+	return instance
+
+func _batch_static_boxes_under(parent: Node) -> int:
+	var batched_count := 0
+	for child in parent.get_children():
+		if child is Node3D and not child is MultiMeshInstance3D:
+			batched_count += _batch_static_boxes_under(child)
+
+	var groups: Dictionary = {}
+	for child in parent.get_children():
+		if not child is MeshInstance3D or child is MultiMeshInstance3D:
+			continue
+		var instance := child as MeshInstance3D
+		if not instance.mesh is BoxMesh or instance.mesh.get_surface_count() != 1:
+			continue
+		var material := instance.get_active_material(0) as StandardMaterial3D
+		if not is_instance_valid(material) or material.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+			continue
+		if material.albedo_texture or material.normal_texture or material.roughness_texture or material.metallic_texture or material.emission_texture:
+			continue
+		var box := instance.mesh as BoxMesh
+		var cell_x := floori(instance.position.x / 24.0)
+		var cell_z := floori(instance.position.z / 24.0)
+		var key := "%d:%d:%s:%s:%.3f:%.3f:%.3f:%s:%.3f:%d:%d" % [
+			cell_x, cell_z, material.albedo_color.to_html(true), material.emission.to_html(true),
+			material.roughness, material.metallic, material.metallic_specular,
+			str(material.emission_enabled), material.emission_energy_multiplier,
+			material.shading_mode, instance.cast_shadow
+		]
+		if not groups.has(key):
+			groups[key] = {"material":material,"cast_shadow":instance.cast_shadow,"transforms":[],"nodes":[]}
+		var transform := instance.transform
+		transform.basis = transform.basis.scaled(box.size)
+		groups[key].transforms.append(transform)
+		groups[key].nodes.append(instance)
+
+	for key in groups:
+		var group: Dictionary = groups[key]
+		if group.nodes.size() < 2:
+			continue
+		var unit_box := BoxMesh.new()
+		unit_box.size = Vector3.ONE
+		unit_box.material = group.material
+		var multimesh := MultiMesh.new()
+		multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		multimesh.mesh = unit_box
+		multimesh.instance_count = group.transforms.size()
+		for index in group.transforms.size():
+			multimesh.set_instance_transform(index,group.transforms[index])
+		var batch := MultiMeshInstance3D.new()
+		batch.name = "StaticBoxBatch_%d" % group.nodes.size()
+		batch.multimesh = multimesh
+		batch.cast_shadow = group.cast_shadow
+		parent.add_child(batch)
+		for node in group.nodes:
+			parent.remove_child(node)
+			node.queue_free()
+		batched_count += group.nodes.size()
+	return batched_count
+
+func _world_sphere(parent: Node3D, node_name: String, pos: Vector3, radius: float, color: Color, emissive: bool = false) -> MeshInstance3D:
+	var mesh := SphereMesh.new()
+	mesh.radius = radius
+	mesh.height = radius * 2.0
+	mesh.radial_segments = 16
+	mesh.rings = 10
+	var instance := MeshInstance3D.new()
+	instance.name = node_name
+	instance.mesh = mesh
+	instance.position = pos
+	instance.material_override = _world_material(color, 0.28, color if emissive else Color.BLACK)
+	parent.add_child(instance)
+	return instance
+
+func _world_cylinder(parent: Node3D, node_name: String, pos: Vector3, top_radius: float, bottom_radius: float, height: float, color: Color, sides: int = 12) -> MeshInstance3D:
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = top_radius
+	mesh.bottom_radius = bottom_radius
+	mesh.height = height
+	mesh.radial_segments = sides
+	var instance := MeshInstance3D.new()
+	instance.name = node_name
+	instance.mesh = mesh
+	instance.position = pos
+	instance.material_override = _world_material(color, 0.46)
+	parent.add_child(instance)
+	return instance
+
+func _spawn_kit_model(parent: Node3D, path: String, node_name: String, pos: Vector3, rot: Vector3, scl: Vector3, _color: Color = Color.WHITE, _accent: Color = Color.WHITE) -> Node3D:
+	var packed := load(path) as PackedScene
+	if not is_instance_valid(packed):
+		return _world_box(parent, "MissingModel_" + node_name, pos, Vector3.ONE, Color("#ff0000"), true, true)
+	var instance := packed.instantiate() as Node3D
+	instance.name = node_name
+	instance.position = pos
+	instance.rotation_degrees = rot
+	instance.scale = scl
+	parent.add_child(instance)
+	return instance
+
+func _spawn_static_model_instances(parent: Node3D, path: String, node_name: String, transforms: Array[Transform3D]) -> void:
+	var packed := load(path) as PackedScene
+	if not is_instance_valid(packed) or transforms.is_empty():
+		for index in transforms.size():
+			_world_box(parent,"MissingModel_%s_%02d" % [node_name,index],transforms[index].origin,Vector3.ONE,Color("#ff0000"),true,true)
+		return
+	var template := packed.instantiate() as Node3D
+	parent.add_child(template)
+	template.transform = transforms[0]
+	var template_inverse := template.global_transform.affine_inverse()
+	var groups: Dictionary = {}
+	for node in template.find_children("*","MeshInstance3D",true,false):
+		var mesh_instance := node as MeshInstance3D
+		if not is_instance_valid(mesh_instance.mesh) or mesh_instance.material_override:
+			continue
+		var key := "%d:%d" % [mesh_instance.mesh.get_instance_id(),mesh_instance.cast_shadow]
+		if not groups.has(key):
+			groups[key] = {"mesh":mesh_instance.mesh,"cast_shadow":mesh_instance.cast_shadow,"relative":[]}
+		groups[key].relative.append(template_inverse*mesh_instance.global_transform)
+	for key in groups:
+		var group: Dictionary = groups[key]
+		var multimesh := MultiMesh.new()
+		multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		multimesh.mesh = group.mesh
+		multimesh.instance_count = group.relative.size()*transforms.size()
+		var instance_index := 0
+		for model_transform in transforms:
+			for relative_transform in group.relative:
+				multimesh.set_instance_transform(instance_index,model_transform*relative_transform)
+				instance_index += 1
+		var batch := MultiMeshInstance3D.new()
+		batch.name = "%sPartBatch" % node_name
+		batch.multimesh = multimesh
+		batch.cast_shadow = group.cast_shadow
+		parent.add_child(batch)
+	template.queue_free()
 
 func _update_3d_world(delta: float) -> void:
-	if is_instance_valid(world_camera) and player.active:
-		var desired := player.global_position+Vector3(0,18,20)
-		world_camera.global_position = world_camera.global_position.lerp(desired,1.0-exp(-delta*3.8))
-		world_camera.look_at(player.global_position+Vector3(0,2.3,-4.5),Vector3.UP)
+	world_time += delta
 	if is_instance_valid(marker):
 		marker.rotation.y += delta*0.4
 		marker.position.y = 0.3+sin(Time.get_ticks_msec()/500.0)*0.12
+	if is_instance_valid(recon_drone):
+		recon_drone.position.y = 4.0 + sin(world_time * 1.4) * 0.16
+		recon_drone.rotation.y += delta * 0.16
+
+func _apply_day_look() -> void:
+	if is_instance_valid(world_environment) and is_instance_valid(world_environment.environment):
+		world_environment.environment.ambient_light_color = DAY_PALETTES[(campaign_day - 1) % DAY_PALETTES.size()].lightened(0.18)
+		world_environment.environment.ambient_light_energy = 0.28
 
 func _build_interface() -> void:
 	hud = Control.new()
@@ -826,14 +923,14 @@ func _build_title_screen() -> void:
 	var box := _vbox(card, 24)
 	_label(box, "HACKER ROOT", 42, Color("#59e6bd"), HORIZONTAL_ALIGNMENT_CENTER)
 	_label(box, "LEARN  •  EXPLORE  •  BUILD YOUR LEGACY", 13, Color("#9eb9cb"), HORIZONTAL_ALIGNMENT_CENTER)
-	_label(box, "A cybersecurity learning RPG prototype", 18, Color("#e4f0f7"), HORIZONTALALIGNMENT_CENTER)
+	_label(box, "A cybersecurity learning RPG prototype", 18, Color("#e4f0f7"), HORIZONTAL_ALIGNMENT_CENTER)
 	var spacer := Control.new()
 	spacer.custom_minimum_size.y = 18
 	box.add_child(spacer)
 	_button(box, "NEW OPERATOR", _show_character_creation)
 	var continue_button := _button(box, "CONTINUE CAMPAIGN", _continue_campaign)
 	continue_button.disabled = not save_exists
-	_label(box, "Prototype build  •  Single player  •  Offline simulation", 13, Color("#7890a4"), HORIZONTALALIGNMENT_CENTER)
+	_label(box, "Prototype build  •  Single player  •  Offline simulation", 13, Color("#7890a4"), HORIZONTAL_ALIGNMENT_CENTER)
 
 func _build_character_screen() -> void:
 	create_screen = _screen_layer("CharacterCreation")
@@ -1015,7 +1112,7 @@ func _build_dialogue() -> void:
 	dialogue_panel.visible = false
 	var dialogue_box := _vbox(dialogue_panel, 16)
 	_label(dialogue_box, "NEON HARBOR  /  MENTOR CHANNEL", 12, Color("#57dec0"))
-	_label(dialogue_box, "James", 30, Color("#eff8fc"))
+	_label(dialogue_box, "Mara", 30, Color("#eff8fc"))
 	var message := _label(dialogue_box, "You made it. The city looks complicated, but every system has a place to start. Come over to the workstation and we'll take it one step at a time.", 16, Color("#b5c9d8"))
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_button(dialogue_box, "VIEW TODAY'S MISSION", _dialogue_open_mission)
@@ -1170,28 +1267,74 @@ func _refresh_mission_hud() -> void:
 		mission_summary.text = "You completed the five-day Linux and networking investigation." if mission.is_empty() else "%s  •  %d/%d tasks complete" % [mission.objective, _count_completed(_current_tasks()), _current_tasks().size()]
 
 func _render_terminal(column: VBoxContainer) -> void:
-	_label(column, "SIMULATED SHELL  /  player@kali", 13, Color("#57dec0"))
-	_label(column, "Terminal", 29, Color("#eef6fc"))
+	var mono_font := load("res://assets/fonts/NotoSansMono-Regular.ttf") as Font
+	var chrome := PanelContainer.new()
+	chrome.add_theme_stylebox_override("panel", _panel_style(Color("#20262a"), Color("#3b484c")))
+	column.add_child(chrome)
+	var chrome_bar := HBoxContainer.new()
+	chrome_bar.add_theme_constant_override("separation", 7)
+	chrome.add_child(chrome_bar)
+	for dot_color in [Color("#ff5f57"), Color("#febc2e"), Color("#28c840")]:
+		_label(chrome_bar, "●", 12, dot_color)
+	var session_title := _label(chrome_bar, "Terminal  —  %s@kali: ~" % _terminal_user(), 13, Color("#d5dcdf"))
+	session_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_label(chrome_bar, "KALI  /  TRAINING SHELL", 10, Color("#7f9998"))
+
 	terminal_output = RichTextLabel.new()
 	terminal_output.bbcode_enabled = true
+	terminal_output.scroll_active = true
+	terminal_output.scroll_following = true
 	terminal_output.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	terminal_output.custom_minimum_size.y = 280
-	terminal_output.add_theme_stylebox_override("normal", _panel_style(Color("#06101a"), Color("#193748")))
+	terminal_output.custom_minimum_size.y = 320
+	terminal_output.add_theme_font_override("normal_font", mono_font)
+	terminal_output.add_theme_font_size_override("normal_font_size", 14)
+	terminal_output.add_theme_color_override("default_color", Color("#d8e2dd"))
+	terminal_output.add_theme_stylebox_override("normal", _panel_style(Color("#080d0d"), Color("#253330")))
 	if terminal_lines.is_empty():
-		terminal_lines.append("[color=#59e6bd]Welcome, %s.[/color]\nTry [color=#7bd7ff]help[/color]. This environment simulates a Kali workstation for learning purposes only." % profile_name)
+		terminal_lines.append("[color=#91dc84]Kali GNU/Linux Rolling[/color]\n[color=#7b8e87]HACKER ROOT TRAINING SHELL  ·  commands are simulated[/color]\n\n[color=#687b75]Session opened for %s on pts/0. Type help to list available commands.[/color]" % _terminal_user())
 	terminal_output.text = "\n\n".join(terminal_lines)
 	column.add_child(terminal_output)
+	var input_panel := PanelContainer.new()
+	input_panel.add_theme_stylebox_override("panel", _panel_style(Color("#0b1110"), Color("#30433b")))
+	column.add_child(input_panel)
+	var input_box := VBoxContainer.new()
+	input_box.add_theme_constant_override("separation", 3)
+	input_panel.add_child(input_box)
+	var prompt_path := RichTextLabel.new()
+	prompt_path.bbcode_enabled = true
+	prompt_path.fit_content = true
+	prompt_path.custom_minimum_size.y = 22
+	prompt_path.add_theme_font_override("normal_font", mono_font)
+	prompt_path.add_theme_font_size_override("normal_font_size", 14)
+	prompt_path.text = _terminal_prompt_markup()
+	input_box.add_child(prompt_path)
 	var form := HBoxContainer.new()
-	column.add_child(form)
+	form.add_theme_constant_override("separation", 8)
+	input_box.add_child(form)
+	var prompt_symbol := _label(form, "└─$", 14, Color("#91dc84"))
+	prompt_symbol.add_theme_font_override("font", mono_font)
 	terminal_input = LineEdit.new()
 	terminal_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	terminal_input.placeholder_text = "Type a mission command, such as whoami"
+	terminal_input.placeholder_text = ""
+	terminal_input.add_theme_font_override("font", mono_font)
+	terminal_input.add_theme_font_size_override("font_size", 14)
+	terminal_input.add_theme_color_override("font_color", Color("#e0e9e2"))
+	terminal_input.add_theme_color_override("caret_color", Color("#91dc84"))
+	terminal_input.add_theme_stylebox_override("normal", _panel_style(Color("#0b1110"), Color("#0b1110")))
+	terminal_input.add_theme_stylebox_override("focus", _panel_style(Color("#0b1110"), Color("#0b1110")))
 	terminal_input.text_submitted.connect(_run_command)
 	terminal_input.gui_input.connect(_handle_terminal_history)
 	form.add_child(terminal_input)
-	var run := _button(form, "RUN", func(): _run_command(terminal_input.text))
-	run.custom_minimum_size = Vector2(110, 44)
-	_label(column, "Type help to see supported commands for the current mission.", 13, Color("#8299aa"))
+	var run := _button(form, "ENTER  ↵", func(): _run_command(terminal_input.text))
+	run.custom_minimum_size = Vector2(126, 40)
+	_label(column, "SAFE SIMULATION  ·  ↑ / ↓ command history  ·  type help", 11, Color("#78918b"))
+	terminal_input.grab_focus()
+
+func _terminal_user() -> String:
+	return profile_name.strip_edges().to_lower().replace(" ", "")
+
+func _terminal_prompt_markup() -> String:
+	return "[color=#80938d]┌──([/color][color=#ff7784]%s[/color][color=#a0b0aa]㉿[/color][color=#69c9ef]kali[/color][color=#80938d])-[/color][color=#83c98a][~][/color]" % _terminal_user()
 
 func _run_command(raw: String) -> void:
 	var command := raw.strip_edges().to_lower().replace("  ", " ")
@@ -1270,7 +1413,8 @@ func _run_command(raw: String) -> void:
 			if current_app == "mission": _show_app("mission")
 		else:
 			_save_game()
-	_append_terminal("[color=#6be5be]%s@kali:~$[/color] %s\n%s" % [profile_name.to_lower(), raw, output])
+	var shown_command := raw.replace("[", "[[")
+	_append_terminal("%s\n[color=#80938d]└─[/color][color=#91dc84]$[/color] %s\n%s" % [_terminal_prompt_markup(), shown_command, output])
 	if current_app == "packets": _show_app("packets")
 
 func _validate_task_result(command: String) -> bool:
@@ -1422,6 +1566,8 @@ func _close_workstation() -> void:
 func _show_title() -> void:
 	if save_exists and is_instance_valid(player):
 		_save_game()
+	if is_instance_valid(player):
+		player.position = Vector3(4.0, 0.1, 3.0)
 	menu_screen.visible = true
 	create_screen.visible = false
 	desktop.visible = false
@@ -1484,10 +1630,10 @@ func _process(_delta: float) -> void:
 		return
 	_update_3d_world(_delta)
 	var player_ground := Vector2(player.global_position.x,player.global_position.z)
-	var near_mentor := player_ground.distance_to(Vector2(3.5,4.0)) < 2.7
-	var near_console := player_ground.distance_to(Vector2(-2.8,3.6)) < 2.7
+	var near_mentor := player_ground.distance_to(Vector2(2.8,-1.8)) < 2.7
+	var near_console := player_ground.distance_to(Vector2(-3.2,-5.6)) < 2.7
 	if near_mentor and player.active and not desktop.visible:
-		interaction_label.text = "[E]  TALK TO MIRA"
+		interaction_label.text = "[E]  TALK TO MARA"
 	elif near_console and player.active and not desktop.visible:
 		interaction_label.text = "[E]  ACCESS VIRTUAL WORKSTATION"
 	else:
@@ -1496,9 +1642,9 @@ func _process(_delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("interact") and not desktop.visible and player.active:
 		var player_ground := Vector2(player.global_position.x,player.global_position.z)
-		if player_ground.distance_to(Vector2(3.5,4.0)) < 2.7:
+		if player_ground.distance_to(Vector2(2.8,-1.8)) < 2.7:
 			_open_dialogue()
-		elif player_ground.distance_to(Vector2(-2.8,3.6)) < 2.7:
+		elif player_ground.distance_to(Vector2(-3.2,-5.6)) < 2.7:
 			_open_workstation()
 	elif event.is_action_pressed("pause_menu"):
 		if dialogue_panel.visible:
@@ -1642,8 +1788,3 @@ func _find_button(root: Node, text: String) -> Button:
 		var button := node as Button
 		if button.text == text: return button
 	return null
-'''
-with open('/home/zuhair/Projects/HackerRoot/godot/scripts/hub.gd', 'w') as f:
-    f.write(content)
-print("hub.gd written successfully")
-PYEOF

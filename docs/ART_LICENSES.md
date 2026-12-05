@@ -1,9 +1,10 @@
 # HackerRoot Art Asset Origins
 
-All listed assets are original, generated or modeled for HackerRoot. Current 3D
-surface maps and the minimap are drawn by `godot/tools/generate_cyberpunk_art.py`
-with Pillow. The earlier pixel sheets and tiles are retained as unused legacy
-assets. No third-party characters, textures, logos, or designs are included.
+Assets authored for HackerRoot are identified as original below. Imported model
+origins are recorded separately; the supplied model archives do not all include
+license metadata, so those rows do not make license claims. Current 3D surface
+maps and the minimap are drawn by `godot/tools/generate_cyberpunk_art.py` with
+Pillow. The earlier pixel sheets and tiles are retained as unused legacy assets.
 
 | Asset | Origin |
 | --- | --- |
@@ -31,9 +32,17 @@ assets. No third-party characters, textures, logos, or designs are included.
 | `godot/assets/textures/academy_facade_normal.png` | Original normal map for facade panel relief. |
 | `godot/assets/textures/hologram_screen.png` | Original holographic terminal and billboard screen texture. |
 | `godot/assets/ui/plaza_minimap.png` | Original circular overhead minimap illustration. |
+| `godot/assets/fonts/NotoSansMono-Regular.ttf` | Noto Sans Mono by Google, licensed under SIL Open Font License 1.1; license text is included at `godot/assets/fonts/OFL-1.1-Noto.txt`. |
 | `godot/scripts/world/cyber_character.gd` | Original procedural 3D operator, mentor, and security models built from Godot meshes. |
 | `godot/scripts/world/cyberpunk_world.gd` | Original procedural 3D Halden Academy plaza, buildings, props, and lighting. |
 | `godot/scripts/ui/neon_grade.gdshader` | Original screen-space night grade and compact glow treatment for the Mobile renderer. |
+| `godot/assets/models/cyborg/cyborg-rigged.glb` and its texture files | User-provided rigged cyborg model copied from `3d models/cyborg-rigged.glb`; no license metadata was available alongside the source file. |
+| `godot/assets/models/mara/mara-rigged.glb` | Exported from user-provided `3d models/Blend/Freya.blend`, extracted from `3d models/Blend.rar`; the archive contained no license or attribution file. The Unity humanoid rig and skinned meshes are included in the GLB. |
+| `godot/assets/models/cyber_kit/Character/Character.gltf` | User-provided animated character model from `3d models/Character-20261203T194421Z-1-001.zip`; the archive contains no license or attribution file. |
 | `godot/assets/models/gunslinger/source/waifu023.glb` and its texture files | User-provided gunslinger model extracted from `3d models/leather-corset-gunslinger-png-to-stl-supavoxel.zip`; no license metadata was included in the archive. |
 | `godot/assets/models/stoic_statue/source/model_godot43.glb` and its texture files | User-provided statue extracted from `3d models/statue-of-a-stoic-stance.zip`; vertex positions were mechanically converted from `KHR_mesh_quantization` to float storage for Godot 4.3. No license metadata was included in the archive. |
+| `godot/assets/models/environment/desktop-workstation.glb` | “Desktop Computer Set” by vinish.dev, CC BY 4.0, converted from the user-provided OBJ archive. [Source](https://vinish.dev/free-3d-models/computers#desktop-computer-set). |
+| `godot/assets/models/environment/dual-monitor-setup.glb` | “Dual Monitor Setup” by vinish.dev, CC BY 4.0, converted from the user-provided OBJ archive. [Source](https://vinish.dev/free-3d-models/monitors-and-tvs#dual-monitor-setup). |
+| `godot/assets/models/environment/gaming-pc.glb` | “Gaming PC” by vinish.dev, CC BY 4.0, converted from the user-provided OBJ archive. [Source](https://vinish.dev/free-3d-models/computers#gaming-pc). |
+| `godot/assets/models/environment/server-rack.glb`, `rack-server.glb`, `network-switch.glb`, `room-air-conditioner.glb` | “Server Rack”, “Rack Server”, “Network Switch”, and “Room Air Conditioner” by vinish.dev, CC BY 4.0, converted from the user-provided OBJ archives. [Server-room assets](https://vinish.dev/free-3d-models/server-room). |
 | `godot/tools/convert_quantized_glb.py` | Original utility that makes the user-provided quantized GLB importable in Godot 4.3 while preserving its geometry and materials. |

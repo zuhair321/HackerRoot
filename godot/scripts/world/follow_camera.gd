@@ -35,15 +35,25 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(target):
-		return
+		var owner := get_parent()
+		var late_player := owner.get_node_or_null("Player") as CharacterBody3D
+		if is_instance_valid(late_player):
+			target = late_player
+		else:
+			var players := get_tree().get_nodes_in_group("player")
+			if not players.is_empty():
+				target = players[0] as CharacterBody3D
+		if not is_instance_valid(target):
+			return
+		focus_point = target.global_position + Vector3(0.0, 1.45, 0.0)
 	var root := target.get_parent()
 	var menu := root.get("menu_screen") as Control
 	var title_mode := not bool(target.get("active")) and is_instance_valid(menu) and menu.visible
 	var blend := 1.0 - exp(-damping * delta)
 	if title_mode:
 		# Cinematic panorama: operator visible full-body in lower-right foreground, Academy & skyline clear of left menu.
-		var title_focus := Vector3(-4.2, 3.6, -12.0)
-		var title_camera := Vector3(2.4, 3.3, 15.6)
+		var title_focus := Vector3(-2.0, 3.6, -19.0)
+		var title_camera := Vector3(2.4, 4.0, 13.5)
 		focus_point = focus_point.lerp(title_focus, blend)
 		global_position = global_position.lerp(title_camera, blend)
 		look_at(focus_point, Vector3.UP)

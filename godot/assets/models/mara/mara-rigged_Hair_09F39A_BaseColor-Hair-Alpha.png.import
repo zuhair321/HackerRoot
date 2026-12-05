@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://cur455f6kqiy8"
+path="res://.godot/imported/mara-rigged_Hair_09F39A_BaseColor-Hair-Alpha.png-6b0a606bbbaac4bb00bd66c620f6b36f.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "9cfdd363e4e7959935c1d1e58cc3f4e5"
+}
+
+[deps]
+
+source_file="res://assets/models/mara/mara-rigged_Hair_09F39A_BaseColor-Hair-Alpha.png"
+dest_files=["res://.godot/imported/mara-rigged_Hair_09F39A_BaseColor-Hair-Alpha.png-6b0a606bbbaac4bb00bd66c620f6b36f.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

@@ -20,7 +20,6 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_clock += delta
-	_update_rain()
 	_update_motes(delta)
 
 func _build_atmosphere() -> void:
@@ -39,36 +38,42 @@ func _build_atmosphere() -> void:
 	sky.sky_material = sky_mat
 	env.sky = sky
 	env.background_energy_multiplier = 0.40
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_sky_contribution = 0.25
-	env.ambient_light_color = Color("#0a1026")
-	env.ambient_light_energy = 0.12
+	# Use a stable blue ambient fill: the procedural sky is intentionally dark,
+	# so sampling it directly left non-emissive surfaces almost black.
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_sky_contribution = 0.20
+	env.ambient_light_color = Color("#586f9b")
+	env.ambient_light_energy = 0.88
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.88
+	env.tonemap_exposure = 1.10
 	env.tonemap_white = 2.20
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-	env.fog_light_color = Color("#0c1026")
-	env.fog_light_energy = 0.70
-	env.fog_density = 0.0065
+	env.fog_light_color = Color("#17213a")
+	env.fog_light_energy = 0.85
+	env.fog_density = 0.0028
 	env.fog_sky_affect = 0.25
 	env.fog_height = 5.0
 	env.fog_height_density = 0.45
 	env.glow_enabled = true
-	env.glow_intensity = 0.55
-	env.glow_bloom = 0.14
-	env.glow_hdr_threshold = 0.75
-	env.glow_hdr_scale = 1.35
-	env.ssao_enabled = true
+	env.glow_intensity = 0.44
+	env.glow_bloom = 0.06
+	env.glow_hdr_threshold = 1.15
+	env.glow_hdr_scale = 1.1
+	env.ssao_enabled = false
 	env.ssao_radius = 1.4
-	env.ssao_intensity = 1.1
-	env.ssao_power = 1.1
-	env.ssil_enabled = true
+	env.ssao_intensity = 1.25
+	env.ssao_power = 1.25
+	env.ssil_enabled = false
 	env.ssil_radius = 3.0
-	env.ssil_intensity = 0.55
-	env.ssr_enabled = true
-	env.ssr_max_steps = 12
-	env.volumetric_fog_enabled = true
+	env.ssil_intensity = 0.35
+	env.ssr_enabled = false
+	env.ssr_max_steps = 20
+	env.ssr_fade_in = 0.15
+	env.ssr_fade_out = 2.0
+	# Keep the night haze from the inexpensive depth fog. Volumetric fog and
+	# screen-space indirect light are too costly for the target Intel iGPU.
+	env.volumetric_fog_enabled = false
 
 	var we := WorldEnvironment.new()
 	we.environment = env
@@ -79,21 +84,11 @@ func _build_atmosphere() -> void:
 	moon.name = "Moonlight"
 	moon.rotation_degrees = Vector3(-55, -30, 0)
 	moon.light_color = Color("#8aa8ff")
-	moon.light_energy = 0.22
+	moon.light_energy = 1.35
 	moon.shadow_enabled = true
-	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	moon.directional_shadow_max_distance = 60.0
+	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	moon.directional_shadow_max_distance = 42.0
 	add_child(moon)
-
-	# --- Fill: soft sky bounce ---
-	var fill := OmniLight3D.new()
-	fill.name = "SkyFill"
-	fill.position = Vector3(0, 16, 0)
-	fill.light_color = Color("#1d2e5a")
-	fill.light_energy = 0.08
-	fill.omni_range = 90.0
-	fill.shadow_enabled = false
-	add_child(fill)
 
 	# --- Street lamps along plaza edges ---
 	var lamp_positions := [
@@ -102,76 +97,76 @@ func _build_atmosphere() -> void:
 		Vector3(-7.5, 3.4, -10.0), Vector3(7.5, 3.4, -10.0),
 		Vector3(-7.5, 3.4, -18.0), Vector3(7.5, 3.4, -18.0),
 	]
+	var lamp_index := 0
 	for lp in lamp_positions:
 		@warning_ignore("unused_variable")
 		var pole := _cylinder("LampPole", Vector3(lp.x, 1.7, lp.z), 0.06, 3.4, _mat(Color("#161e32"), 0.55))
 		@warning_ignore("unused_variable")
 		var head := _box("LampHead", Vector3(lp.x, 3.3, lp.z), Vector3(0.40, 0.12, 0.40), _mat(Color("#223048"), 0.30))
-		var lamp := OmniLight3D.new()
-		lamp.name = "StreetLamp"
-		lamp.position = Vector3(lp.x, 3.5, lp.z)
-		lamp.light_color = Color("#4fd1ff")
-		lamp.light_energy = 2.8
-		lamp.omni_range = 8.5
-		lamp.shadow_enabled = true
-		add_child(lamp)
+		if lamp_index % 2 == 0:
+			var lamp := OmniLight3D.new()
+			lamp.name = "StreetLamp"
+			lamp.position = Vector3(lp.x, 3.5, lp.z)
+			lamp.light_color = Color("#4fd1ff")
+			lamp.light_energy = 2.2
+			lamp.omni_range = 7.0
+			lamp.shadow_enabled = false
+			add_child(lamp)
 		@warning_ignore("unused_variable")
 		var glow := _sphere("LampGlow", Vector3(lp.x, 3.5, lp.z), 0.5, _glow_mat(Color("#4fd1ff"), 1.8))
+		glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		lamp_index += 1
 
 	# --- Academy entrance spotlight (warm amber focal point) ---
 	var spot := SpotLight3D.new()
 	spot.name = "AcademySpot"
-	spot.position = Vector3(0, 5.2, -12.8)
+	spot.position = Vector3(0, 7.2, -20.6)
 	spot.rotation_degrees = Vector3(-72, 0, 0)
 	spot.light_color = Color("#ffb86e")
-	spot.light_energy = 5.0
-	spot.spot_range = 16.0
-	spot.spot_angle = 48.0
-	spot.shadow_enabled = true
+	spot.light_energy = 8.0
+	spot.spot_range = 20.0
+	spot.spot_angle = 54.0
+	spot.shadow_enabled = false
 	add_child(spot)
 
 	# --- Neon sign glow planes ---
 	var signs := [
-		{"pos": Vector3(0, 5.4, -12.4), "color": Color("#ff54d2"), "size": Vector3(7.0, 0.04, 2.2)},
+		{"pos": Vector3(0, 5.4, -20.4), "color": Color("#ff54d2"), "size": Vector3(7.0, 0.04, 2.2)},
 		{"pos": Vector3(-13.0, 3.8, 0.6), "color": Color("#ff54d2"), "size": Vector3(4.6, 0.04, 1.4)},
 		{"pos": Vector3(10.4, 3.8, -10.6), "color": Color("#46ecd2"), "size": Vector3(4.2, 0.04, 1.2)},
 		{"pos": Vector3(-19.4, 4.0, -8.8), "color": Color("#38c6ff"), "size": Vector3(4.0, 0.04, 1.2)},
 	]
-	for sp in signs:
+	for sign_index in signs.size():
+		var sp: Dictionary = signs[sign_index]
 		@warning_ignore("unused_variable")
 		var sign_node := _box("NeonSign", sp.pos, sp.size, _glow_mat(sp.color, 1.3))
-		var sg := OmniLight3D.new()
-		sg.position = sp.pos
-		sg.light_color = sp.color
-		sg.light_energy = 1.8
-		sg.omni_range = 10.0
-		add_child(sg)
+		if sign_index % 2 == 0:
+			var sg := OmniLight3D.new()
+			sg.position = sp.pos
+			sg.light_color = sp.color
+			sg.light_energy = 1.8
+			sg.omni_range = 10.0
+			add_child(sg)
 
-	# --- Curb accent lights ---
-	for i in range(-5, 6):
+	# --- Emissive curb markers replace dozens of expensive point lights ---
+	for i in range(-4, 5, 2):
 		var lz := -18 + i * 3.0
-		if lz > 8:
-			continue
 		for side in [-1.0, 1.0]:
-			var cl := OmniLight3D.new()
-			cl.position = Vector3(side * 5.6, 0.35, lz)
-			cl.light_color = Color("#1fe0ff")
-			cl.light_energy = 0.6
-			cl.omni_range = 2.8
-			add_child(cl)
+			var marker := _sphere("CurbNeonMarker",Vector3(side*5.6,0.14,lz),0.09,_glow_mat(Color("#1fe0ff"),1.2))
+			marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	# --- Reflection probe for wet surfaces ---
 	var probe := ReflectionProbe.new()
 	probe.name = "PlazaReflection"
 	probe.position = Vector3(0, 1.2, -6.0)
-	probe.size = Vector3(110.0, 12.0, 104.0)
-	probe.intensity = 0.95
+	probe.size = Vector3(36.0, 10.0, 34.0)
+	probe.intensity = 0.55
 	probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR
 	probe.ambient_color = Color("#0c122e")
 	probe.ambient_color_energy = 0.45
 	probe.box_projection = true
 	probe.update_mode = ReflectionProbe.UPDATE_ONCE
-	probe.extents = Vector3(55.0, 6.0, 52.0)
+	probe.extents = Vector3(18.0, 5.0, 17.0)
 	add_child(probe)
 
 	# --- Rain particles ---
@@ -182,6 +177,9 @@ func _build_atmosphere() -> void:
 
 	# --- Data motes floating in air ---
 	_build_data_motes()
+	var game_root := get_parent()
+	if game_root.has_method("_batch_static_boxes_under"):
+		game_root.call("_batch_static_boxes_under",self)
 
 func _build_rain() -> void:
 	var mat := StandardMaterial3D.new()
@@ -208,7 +206,7 @@ func _build_rain() -> void:
 
 	_rain = GPUParticles3D.new()
 	_rain.name = "NeonRain"
-	_rain.amount = 220
+	_rain.amount = 120
 	_rain.lifetime = 2.0
 	_rain.explosiveness = 0.0
 	_rain.randomness = 0.95
@@ -219,19 +217,12 @@ func _build_rain() -> void:
 	_rain.emitting = true
 	add_child(_rain)
 
-func _update_rain() -> void:
-	if is_instance_valid(_rain):
-		# Pulsing intensity to feel alive
-		var pulse := 0.8 + sin(_clock * 2.0) * 0.2
-		# amount reallocates the particle buffer every frame; amount_ratio does not.
-		_rain.amount_ratio = clampf(pulse, 0.0, 1.0)
-
 func _build_data_motes() -> void:
 	var colors := [_glow_mat(CYAN, 1.6), _glow_mat(MAGENTA, 1.5), _glow_mat(AMBER, 1.4)]
-	for i in range(32):
-		var x := -16.0 + float(i % 8) * 4.6
+	for i in range(16):
+		var x := -14.0 + float(i % 4) * 9.0
 		@warning_ignore("integer_division")
-		var z := -15.0 + float(i / 8) * 7.8
+		var z := -15.0 + float(i / 4) * 10.0
 		var y := 1.0 + float(i % 6) * 0.7
 		var mote := _sphere("DataMote", Vector3(x, y, z), 0.05, colors[i % 3])
 		_motes.append({"node": mote, "base_y": y, "phase": float(i) * 0.75})
@@ -244,18 +235,18 @@ func _update_motes(delta: float) -> void:
 		entry.node.position.y = entry.base_y + sin(_clock * 1.5 + entry.phase) * 0.15
 
 func _build_horizon_city() -> void:
-	var shell := _mat(Color("#0a1226"), 0.60)
-	var trim := _mat(Color("#1a243c"), 0.35)
+	var shell := _mat(Color("#182849"), 0.60, Color("#10244a"))
+	var trim := _mat(Color("#263b63"), 0.35, Color("#1b315a"))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4481
-	var x_positions := [-56.0, -28.0, 0.0, 28.0, 56.0]
-	var window_colors := [_glow_mat(Color("#2cb8ea"), 0.55), _glow_mat(Color("#9e4ae8"), 0.52), _glow_mat(Color("#ffaa4e"), 0.45)]
+	var x_positions := [-56.0, -42.0, -28.0, -14.0, 0.0, 14.0, 28.0, 42.0, 56.0]
+	var window_colors := [_glow_mat(Color("#2cb8ea"), 0.78), _glow_mat(Color("#9e4ae8"), 0.72), _glow_mat(Color("#ffaa4e"), 0.62)]
 	for index in x_positions.size():
 		var x: float = x_positions[index]
-		var height := rng.randf_range(28.0, 44.0)
-		var width := rng.randf_range(7.0, 10.0)
-		var depth := rng.randf_range(7.0, 9.5)
-		var z := -78.0 - rng.randf_range(0.0, 20.0)
+		var height := rng.randf_range(38.0, 58.0)
+		var width := rng.randf_range(7.0, 11.0)
+		var depth := rng.randf_range(7.0, 10.5)
+		var z := -62.0 - rng.randf_range(0.0, 16.0)
 		@warning_ignore("unused_variable")
 		var tower := _box("HorizonTower", Vector3(x, height * 0.5, z), Vector3(width, height, depth), shell)
 		@warning_ignore("unused_variable")
@@ -303,7 +294,7 @@ func _add_window_multimesh(name: String, points: Array[Vector3], size: Vector3, 
 	multi.instance_count = points.size()
 	for i in points.size():
 		var t := Transform3D(Basis(), points[i])
-		multi.instance_set_transform(i, t)
+		multi.set_instance_transform(i, t)
 	var mm := MultiMeshInstance3D.new()
 	mm.name = name
 	mm.multimesh = multi

@@ -1,5 +1,5 @@
 extends SceneTree
-## Captures authentic game viewport frames and reports a timed Forward+ FPS sample.
+## Captures authentic game viewport frames and reports a timed renderer FPS sample.
 
 var _game: Node3D
 var _player: CharacterBody3D
@@ -68,7 +68,7 @@ func _capture_state(mode: String, output_dir: String) -> void:
 		if mode == "run":
 			Input.action_press("move_forward")
 			_press_shift()
-	var camera := _player.get_node("Camera3D") as Camera3D
+	var camera := _game.get_node("Camera3D") as Camera3D
 	if is_instance_valid(camera):
 		if mode == "title":
 			var title_focus := Vector3(-4.2, 3.6, -12.0)

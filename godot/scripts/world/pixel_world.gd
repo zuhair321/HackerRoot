@@ -57,10 +57,6 @@ func _process(delta: float) -> void:
 		if is_instance_valid(label):
 			var title_sign := label.name in ["HaldenSignText", "HaldenSignSubtext", "SOCSign", "NightMarketStallSign"]
 			label.visible = (is_instance_valid(player) and bool(player.get("active"))) or (title_visible and title_sign)
-	var root := get_parent()
-	var interaction := root.get("interaction_label") as Label
-	if is_instance_valid(interaction) and interaction.text.contains("MIRA"):
-		interaction.text = interaction.text.replace("MIRA", "MARA")
 
 func _build_plaza() -> void:
 	var root := get_parent()

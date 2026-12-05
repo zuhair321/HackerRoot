@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ct5l8ldpgog05"
-path="res://.godot/imported/cyber-hologram-projector-kit_cyber-hologram-projector-kit-hpf-default.png-429f4a22dc41d801e27be52cac3dad53.ctex"
+path.s3tc="res://.godot/imported/cyber-hologram-projector-kit_cyber-hologram-projector-kit-hpf-default.png-429f4a22dc41d801e27be52cac3dad53.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "072b1746a241e524f20f8e9e60d96477"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/freegameui/hologram_projector/cyber-hologram-projector-kit_cyber-hologram-projector-kit-hpf-default.png"
-dest_files=["res://.godot/imported/cyber-hologram-projector-kit_cyber-hologram-projector-kit-hpf-default.png-429f4a22dc41d801e27be52cac3dad53.ctex"]
+dest_files=["res://.godot/imported/cyber-hologram-projector-kit_cyber-hologram-projector-kit-hpf-default.png-429f4a22dc41d801e27be52cac3dad53.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/hdr_compression=1
@@ -34,4 +35,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0
