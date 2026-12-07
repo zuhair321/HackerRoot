@@ -12,6 +12,9 @@ const FALL_GRAVITY := 52.0
 const TURN_SPEED := 10.0
 const AIR_CONTROL := 4.0
 const STEP_BOUNCE := 0.04
+const WORLD_X_LIMIT := 140.0
+const WORLD_Z_MIN := -220.0
+const WORLD_Z_MAX := 90.0
 
 var active := false
 var character_model: CyberCharacter
@@ -166,8 +169,8 @@ func _physics_process(delta: float) -> void:
 		_step_clock = 0.0
 
 	move_and_slide()
-	global_position.x = clampf(global_position.x, -36.0, 36.0)
-	global_position.z = clampf(global_position.z, -31.0, 30.0)
+	global_position.x = clampf(global_position.x, -WORLD_X_LIMIT, WORLD_X_LIMIT)
+	global_position.z = clampf(global_position.z, WORLD_Z_MIN, WORLD_Z_MAX)
 
 func set_active(value: bool) -> void:
 	active = value

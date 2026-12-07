@@ -4,6 +4,9 @@ const WALK_SPEED := 5.2
 const RUN_SPEED := 8.0
 const JUMP_SPEED := 7.2
 const GRAVITY := 20.0
+const WORLD_X_LIMIT := 140.0
+const WORLD_Z_MIN := -220.0
+const WORLD_Z_MAX := 90.0
 
 var active := false
 var outfit := "Street Runner"
@@ -171,8 +174,8 @@ func _physics_process(delta: float) -> void:
 			var part := visual_root.get_node(limb) as MeshInstance3D
 			part.rotation.x = move_toward(part.rotation.x,0.0,delta*2.5)
 	move_and_slide()
-	global_position.x = clampf(global_position.x,-33.0,33.0)
-	global_position.z = clampf(global_position.z,-27.0,27.0)
+	global_position.x = clampf(global_position.x,-WORLD_X_LIMIT,WORLD_X_LIMIT)
+	global_position.z = clampf(global_position.z,WORLD_Z_MIN,WORLD_Z_MAX)
 
 func set_active(value: bool) -> void:
 	active = value
