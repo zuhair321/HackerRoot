@@ -90,6 +90,12 @@ const DAY_PALETTES := [Color("#f2c98d"), Color("#c58be8"), Color("#76d5ed"), Col
 const KIT_PLATFORMS := "res://assets/models/cyber_kit/Platforms/"
 const KIT_PICKUPS := "res://assets/models/cyber_kit/Pickups and Objects/"
 const ENVIRONMENT_MODELS := "res://assets/models/environment/"
+const DOWNLOADED_NETWORK_MODELS := "res://assets/models/environment/downloaded/"
+const TEVY_SERVER_ROOM := DOWNLOADED_NETWORK_MODELS + "Tevy/tevy_server_room_lod1.glb"
+const CC0_SERVER_RACK := DOWNLOADED_NETWORK_MODELS + "Mint/data_center_server_rack.glb"
+const CC0_HOLOGRAM_PROJECTOR := DOWNLOADED_NETWORK_MODELS + "Mint/scifi_hologram_projector.glb"
+const CC0_NETWORK_GLOBE := DOWNLOADED_NETWORK_MODELS + "Mint/floor_standing_globe.glb"
+const POLYHAVEN_CABLE_KIT := DOWNLOADED_NETWORK_MODELS + "PolyHaven/modular_electric_cables/modular_electric_cables_1k.gltf"
 
 const CYBER_DRONE := preload("res://assets/models/freegameui/cyber_drone/cyber-drone-kit.glb")
 const HOLO_PROJECTOR := preload("res://assets/models/freegameui/hologram_projector/cyber-hologram-projector-kit.glb")
@@ -696,7 +702,8 @@ func _build_rear_core_security_district() -> void:
 	# Protected session demonstrates trust, keys, encryption, and integrity checks.
 	_add_3d_sign(district,Vector3(38,5.2,12.2),"SECURE SESSION  /  TLS",Color("#d3adff"),0.19,true)
 	_spawn_kit_model(district,ENVIRONMENT_MODELS+"desktop-workstation.glb","SecureClient",Vector3(26,0.72,2),Vector3(0,-12,0),Vector3.ONE*0.42)
-	_spawn_kit_model(district,ENVIRONMENT_MODELS+"rack-server.glb","SecureServer",Vector3(50,0.78,2),Vector3(0,180,0),Vector3.ONE*0.48)
+	var secure_server := _spawn_kit_model(district,CC0_SERVER_RACK,"SecureServerRack",Vector3(50,0.08,2),Vector3(0,180,0),Vector3.ONE*1.05)
+	_disable_model_shadows(secure_server)
 	var secure_tunnel := _world_cylinder(district,"EncryptedTunnel",Vector3(38,1.2,2),0.18,0.18,24,Color("#aa83e7"),12)
 	secure_tunnel.rotation.z = PI*0.5
 	for segment in 3:
@@ -726,6 +733,7 @@ func _build_rear_core_security_district() -> void:
 		_add_gallery_packet(district,Vector3(40,1.8,-9),Vector3(48,1.8,-9),0.26,float(frame_i)*0.18,Color("#95ebc9"),"Media frame")
 	_add_3d_sign(district,Vector3(44,3.7,-6.5),"REAL TIME MEDIA  /  JITTER BUFFER",Color("#a5f1d1"),0.14,true)
 	_add_3d_sign(district,Vector3(44,3.15,-6.5),"Buffer smooths arrival variation; too much buffering adds delay.",Color("#ffffff"),0.12,true)
+	_build_network_assets_showcase(district)
 	# An illuminated route ties the new rear campus back to the five-layer walk.
 	var access := _world_box(self,"RearCampusConnector",Vector3(0,0.035,-151),Vector3(18,0.06,14),Color("#b8c3bd"))
 	access.material_override = _paver_material(Color("#bcc7bf"),0.5)
@@ -735,6 +743,123 @@ func _build_rear_core_security_district() -> void:
 		for edge in [-1.0,1.0]:
 			var lane := _world_box(self,"BoulevardEdgeLight",Vector3(side*48+edge*27,0.075,-62),Vector3(0.10,0.025,7.7),Color("#80d9c9"),false,true)
 			lane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+func _build_network_assets_showcase(district: Node3D) -> void:
+	# A compact, walk-up data-centre suite sits at the back of the new network campus.
+	var server_room := _spawn_kit_model(district,TEVY_SERVER_ROOM,"ImportedServerRoom",Vector3(-52.8,0.02,-15.2),Vector3.ZERO,Vector3.ONE)
+	_disable_model_shadows(server_room)
+	var server_sign := _world_box(district,"ServerRoomSignPanel",Vector3(-52.8,3.83,-12.78),Vector3(7.4,1.0,0.16),Color("#172b39"))
+	server_sign.material_override = _cyber_steel_material(Color("#92aab4"),Color("#55cdd5"))
+	_add_static_sign_text(district,Vector3(-52.8,4.05,-12.68),"LIVE SERVER ROOM  /  42U RACKS",Color("#a9e7ff"),0.15)
+	_add_static_sign_text(district,Vector3(-52.8,3.62,-12.68),"Cooling, status LEDs, cable trays and raised-floor routing",Color("#e3edf2"),0.105)
+
+	# Color-coded physical trunks connect the equipment bay back to the packet switch.
+	var backbone_tray := _world_box(district,"BackboneCableTray",Vector3(-50.4,2.38,-5.35),Vector3(0.78,0.10,15.2),Color("#253542"))
+	backbone_tray.material_override = _cyber_steel_material(Color("#5d7180"),Color("#54aab5"))
+	var wire_colors: Array[Color] = [Color("#36b7da"),Color("#ec9a50"),Color("#61d5b0"),Color("#8395ed"),Color("#d0c477")]
+	for wire_index in wire_colors.size():
+		var wire_x := -50.72 + float(wire_index) * 0.15
+		var wire := _world_cylinder(district,"BackboneCable_%02d" % wire_index,Vector3(wire_x,2.52,-5.35),0.045,0.045,14.9,wire_colors[wire_index],8)
+		wire.rotation.x = PI * 0.5
+		wire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for support_z in [-11.5,-5.5,0.5]:
+		var support := _world_box(district,"BackboneTraySupport",Vector3(-50.4,1.33,support_z),Vector3(0.13,2.1,0.15),Color("#344b58"))
+		support.material_override = _cyber_steel_material(Color("#8ba0a7"),Color("#46b7c4"))
+
+	# Keep Poly Haven's small modular cable kit as one clearly framed, walk-up exhibit.
+	var cable_display := _world_box(district,"CableKitDisplayPanel",Vector3(-44.35,1.68,-14.4),Vector3(4.5,3.15,0.18),Color("#172b39"))
+	cable_display.material_override = _cyber_steel_material(Color("#6e8490"),Color("#54d8d0"))
+	var cable_model := _spawn_kit_model(district,POLYHAVEN_CABLE_KIT,"ModularCableKit",Vector3(-44.35,0.30,-14.12),Vector3(0,180,0),Vector3.ONE*1.22)
+	_disable_model_shadows(cable_model)
+	for edge in [-1.0,1.0]:
+		var frame := _world_box(district,"CableDisplayFrame",Vector3(-44.35+edge*2.27,1.68,-14.18),Vector3(0.08,3.25,0.12),Color("#52d9d0"),false,true)
+		frame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_add_static_sign_text(district,Vector3(-44.35,3.04,-13.96),"PATCH CORDS  /  BENDS  /  JUNCTIONS",Color("#8ef0dc"),0.14)
+	_add_static_sign_text(district,Vector3(-44.35,2.66,-13.96),"A cable carries the link signal between two network ports.",Color("#e4eff2"),0.08)
+
+	# The globe and projector explain how packets cross networks at world scale.
+	var planetarium_header := _world_box(district,"InternetPlanetariumHeader",Vector3(18.1,4.65,-10.5),Vector3(12.5,1.62,0.22),Color("#172b39"))
+	planetarium_header.material_override = _cyber_steel_material(Color("#97aab2"),Color("#42c4cf"))
+	_add_static_sign_text(district,Vector3(18.1,5.12,-10.31),"INTERNET PLANETARIUM  /  DATAGRAM ROUTES",Color("#a9e7ff"),0.19)
+	_add_static_sign_text(district,Vector3(18.1,4.60,-10.31),"Routers forward IP packets hop by hop; DNS maps names to addresses.",Color("#e4eff2"),0.105)
+	_add_static_sign_text(district,Vector3(18.1,4.18,-10.31),"UDP sends independent datagrams; replies travel back as separate packets.",Color("#e4eff2"),0.10)
+
+	var projector_pad := _world_box(district,"HologramProjectorPlinth",Vector3(14.0,0.18,-14.5),Vector3(3.2,0.36,3.0),Color("#253645"))
+	projector_pad.material_override = _cyber_steel_material(Color("#8ba0aa"),Color("#49cdd9"))
+	var projector := _spawn_kit_model(district,CC0_HOLOGRAM_PROJECTOR,"NetworkHologramProjector",Vector3(14.0,0.38,-14.5),Vector3(0,180,0),Vector3.ONE)
+	_disable_model_shadows(projector)
+	var holo_globe := MeshInstance3D.new()
+	holo_globe.name = "ProjectedNetworkGlobe"
+	var holo_sphere := SphereMesh.new()
+	holo_sphere.radius = 0.68
+	holo_sphere.height = 1.36
+	holo_sphere.radial_segments = 24
+	holo_sphere.rings = 14
+	holo_globe.mesh = holo_sphere
+	holo_globe.position = Vector3(14.0,2.25,-14.5)
+	var holo_material := _world_material(Color(0.18,0.74,0.88,0.20),0.24,Color("#20bfe8"))
+	holo_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	holo_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	holo_material.emission_energy_multiplier = 0.62
+	holo_globe.material_override = holo_material
+	holo_globe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	district.add_child(holo_globe)
+	var holo_ring_mesh := TorusMesh.new()
+	holo_ring_mesh.inner_radius = 0.75
+	holo_ring_mesh.outer_radius = 0.79
+	holo_ring_mesh.ring_segments = 8
+	holo_ring_mesh.rings = 36
+	var holo_ring := MeshInstance3D.new()
+	holo_ring.name = "ProjectedNetworkOrbit"
+	holo_ring.mesh = holo_ring_mesh
+	holo_ring.position = holo_globe.position
+	holo_ring.rotation_degrees = Vector3(35,0,18)
+	holo_ring.material_override = _glow_mat(Color("#68e4f4"),0.72)
+	holo_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	district.add_child(holo_ring)
+	var globe_pad := _world_cylinder(district,"GlobalRoutingGlobePad",Vector3(22.0,0.12,-14.5),0.92,1.02,0.24,Color("#263a47"),32)
+	globe_pad.material_override = _cyber_steel_material(Color("#94aab3"),Color("#66d2c6"))
+	var globe := _spawn_kit_model(district,CC0_NETWORK_GLOBE,"GlobalNetworkGlobe",Vector3(22.0,0.24,-14.5),Vector3(0,0,0),Vector3.ONE*0.92)
+	_disable_model_shadows(globe)
+	for orbit_index in 2:
+		var orbit_mesh := TorusMesh.new()
+		orbit_mesh.inner_radius = 0.67 if orbit_index == 0 else 0.79
+		orbit_mesh.outer_radius = 0.70 if orbit_index == 0 else 0.82
+		orbit_mesh.ring_segments = 8
+		orbit_mesh.rings = 36
+		var orbit := MeshInstance3D.new()
+		orbit.name = "GlobalRoutingOrbit_%d" % orbit_index
+		orbit.mesh = orbit_mesh
+		orbit.position = Vector3(22.0,1.35,-14.5)
+		orbit.rotation_degrees = Vector3(orbit_index * 52.0,orbit_index * 67.0,orbit_index * 19.0)
+		orbit.material_override = _glow_mat(Color("#65dcca") if orbit_index == 0 else Color("#65caff"),0.48)
+		orbit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		district.add_child(orbit)
+	for packet_index in 3:
+		_add_gallery_packet(district,Vector3(13.3,2.05,-13.2),Vector3(14.75,2.55,-13.2),0.16,float(packet_index)/3.0,[Color("#63dcff"),Color("#8de8c4"),Color("#f2bb73")][packet_index],"UDP datagram")
+
+func _disable_model_shadows(model_root: Node) -> void:
+	if model_root is GeometryInstance3D:
+		(model_root as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for node in model_root.find_children("*","GeometryInstance3D",true,false):
+		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+func _add_static_sign_text(parent: Node3D, pos: Vector3, text: String, tint: Color, size: float) -> void:
+	# These labels are printed onto a fixed board face, so they keep one stable reading angle and are occluded by scene geometry.
+	var label := Label3D.new()
+	label.text = text
+	label.position = pos
+	label.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	label.no_depth_test = false
+	label.pixel_size = 0.044
+	label.font_size = 44
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.modulate = tint.lightened(0.12)
+	label.shaded = false
+	label.outline_size = 8
+	label.outline_modulate = Color("#07121b")
+	label.scale = Vector3.ONE * size
+	parent.add_child(label)
 
 func _build_learning_gateway(parent: Node3D, title: String, subtitle: String, tint: Color, half_width: float, story_texture: String) -> void:
 	# Large physical gateways make each lesson campus easy to spot and enter.

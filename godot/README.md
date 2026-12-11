@@ -28,6 +28,7 @@ The character profile, suit and accent colors, outfit and headwear, 3D position,
 ## Current scope
 
 - Angled third-person 3D district with grassy borders, textured paths, trees, flowers, a stepped raised terrace, safehouse, server vault with visible rack details, transit station, interactive street kiosk, James, and colored neon lighting.
+- Rear network campus with a detailed server room and rack, overhead color-coded backbone cabling, a modular cable exhibit, and a globe/projector display that visualizes UDP datagrams and internet routes. Download sources and license notes are in `../3d models/Downloaded_Free_Assets/README.md`.
 - Free-roaming 3D movement, sprinting and jumping, plus character build options for callsign, three field kits, three head styles, six suit colors, and four signal accents.
 - In-game Kali terminal, Mission panel, and read-only PC Info panel; Windows builds use an installed Kali WSL distro for basic shell and file commands, while network tools stay in the private lab simulator.
 - Ten progressive Linux/network missions with physical field notes, ordered command steps, case debriefs, saved learning XP/ranks, and command-driven completion. Day 1 is a 30-command shell fundamentals lesson covering identity, navigation, listings, files, text inspection, and cleanup.
